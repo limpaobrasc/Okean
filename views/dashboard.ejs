@@ -1,15 +1,17 @@
 <%- include('partials/top') %>
-<div class="page-head">
-  <div>
-    <div class="eyebrow"><%= fmt.fmtDate(new Date().toISOString()) %></div>
-    <h1>Olá, <%= user.name.split(' ')[0] %>.</h1>
-    <p><%= full ? 'Visão geral do almoxarifado e das solicitações.' : 'Acompanhe suas solicitações de materiais.' %></p>
+<section class="hero" aria-label="Boas-vindas">
+  <div class="hero-inner">
+    <div>
+      <div class="eyebrow"><%= fmt.fmtDate(new Date().toISOString()) %> · <%= ROLES[user.role] %></div>
+      <h1>Olá, <%= user.name.split(' ')[0] %>.</h1>
+      <p><%= full ? 'Visão geral do almoxarifado, das solicitações e da reposição.' : 'Acompanhe suas solicitações e peça materiais pela lojinha.' %></p>
+    </div>
+    <div class="actions">
+      <a class="btn sand" href="/lojinha"><%- icon('shop') %>Solicitar materiais</a>
+      <% if (can('stock.manage')) { %><a class="btn secondary" href="/estoque/novo"><%- icon('plus') %>Novo produto</a><% } %>
+    </div>
   </div>
-  <div class="actions">
-    <a class="btn sand" href="/lojinha"><%- icon('shop') %>Solicitar materiais</a>
-    <% if (can('stock.manage')) { %><a class="btn secondary" href="/estoque/novo"><%- icon('plus') %>Novo produto</a><% } %>
-  </div>
-</div>
+</section>
 
 <% if (mine.clarify) { %>
   <div class="flash warning" role="status"><%- icon('alert') %><div>Você tem <strong><%= mine.clarify %></strong> solicitação(ões) aguardando esclarecimento. <a href="/solicitacoes">Responder agora</a>.</div></div>

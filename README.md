@@ -2,7 +2,10 @@
 
 Sistema web interno de **gestão de estoque e solicitação de materiais** ("lojinha") para um estaleiro de iates. Interface em português do Brasil, responsiva (computador, tablet e celular), com persistência real em banco de dados.
 
-> A identidade visual é **original**, inspirada no estilo náutico e sofisticado da marca (azul-marinho profundo, areia, branco, títulos espaçados em caixa alta). Nenhum código, imagem ou logotipo do site oficial foi copiado. O logotipo é um **espaço reservado** (`public/img/logo-placeholder.svg`). Para trocar, coloque o arquivo oficial autorizado e ajuste `views/partials/top.ejs` e `views/login.ejs`.
+> **Identidade visual:** original, inspirada no estilo náutico e sofisticado da marca (azul-marinho, dourado-areia, tipografia serifada elegante). Nenhum código, imagem ou logotipo do site oficial foi copiado.
+> - **Logotipo** (`public/img/logo-mark.svg`): marca original do produto (perfil de iate sobre linha d'água, em anel). Se a OKEAN preferir o logotipo oficial, substitua este arquivo pela versão autorizada.
+> - **Foto do iate** (`public/img/yacht.jpg`): imagem gerada por IA, sem marca nem pessoas identificáveis.
+> - **Fontes:** Manrope e Cormorant Garamond, auto-hospedadas em `public/fonts` (licença SIL Open Font License).
 
 ---
 
@@ -119,7 +122,7 @@ Com `NODE_ENV=production`, o servidor **se recusa a iniciar** se existirem usuá
 |---|---|
 | **E-mail** | A estrutura está pronta (`src/services/mailer.js`, com nodemailer). Só envia com `SMTP_HOST` e `MAIL_FROM` definidos **e** a opção ligada em *Administração > Configurações*. Sem isso, **nada é enviado nem simulado**, e cada notificação registra o status de e-mail "não configurado". O envio real não foi testado contra um servidor SMTP. |
 | **Integração com ERP/sistema de compras** | Não implementada. Pedidos de compra e recebimentos são registrados manualmente no sistema. |
-| **Logotipo e imagens oficiais** | Espaço reservado. Substitua pelos arquivos autorizados da marca. |
+| **Logotipo oficial da OKEAN** | O sistema usa uma marca própria. Para usar o logotipo oficial, substitua `public/img/logo-mark.svg` pelo arquivo autorizado. |
 | **HTTPS** | Responsabilidade do servidor ou proxy (nginx, Caddy, IIS). Depois ative `COOKIE_SECURE=1`. |
 | **Banco de servidor** | O SQLite local atende bem a uma unidade com dezenas de usuários simultâneos. Para vários servidores, seria preciso migrar para PostgreSQL. |
 

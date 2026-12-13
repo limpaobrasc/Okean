@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title ? title + ' · ' : '' %><%= appName %></title>
-  <link rel="icon" href="/static/img/logo-placeholder.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/img/logo-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="/static/js/app.js" defer></script>
 </head>
@@ -14,7 +14,7 @@
   <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-hidden="true" tabindex="-1">
   <aside class="sidebar" aria-label="Navegação principal">
     <a class="brand" href="/">
-      <img class="brand-mark" src="/static/img/logo-placeholder.svg" alt="" width="40" height="40">
+      <img class="brand-mark" src="/static/img/logo-mark.svg" alt="" width="44" height="44">
       <span class="brand-text"><strong><%= orgName.split(' ')[0].toUpperCase() %></strong><span>Suprimentos</span></span>
     </a>
     <% const navItem = (href, label, ic, extra) => { const cur = href === '/' ? path === '/' : path === href || path.startsWith(href + '/'); %>

@@ -4,61 +4,62 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Entrar · <%= appName %></title>
-  <link rel="icon" href="/static/img/logo-placeholder.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/img/logo-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/img/yacht.jpg" as="image">
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="/static/js/app.js" defer></script>
 </head>
-<body>
-<div class="login">
-  <section class="login-hero" aria-hidden="false">
-    <%- include('partials/sea') %>
-    <div>
-      <a class="brand" href="/entrar">
-        <img class="brand-mark" src="/static/img/logo-placeholder.svg" alt="Espaço reservado para o logotipo" width="40" height="40">
-        <span class="brand-text"><strong><%= orgName.split(' ')[0].toUpperCase() %></strong><span>Suprimentos</span></span>
-      </a>
-    </div>
-    <div>
+<body class="login-body">
+<div class="login2">
+  <section class="login2-hero">
+    <a class="brand brand-lg" href="/entrar">
+      <img class="brand-mark" src="/static/img/logo-mark.svg" alt="" width="56" height="56">
+      <span class="brand-text"><strong><%= orgName.split(' ')[0].toUpperCase() %></strong><span>Suprimentos</span></span>
+    </a>
+    <div class="login2-copy">
       <div class="tag">Almoxarifado · Estaleiro</div>
-      <h1>Materiais certos, no tempo do casco.</h1>
-      <p>Catálogo interno, solicitações, estoque e reposição em um só lugar.</p>
+      <h1>Cada peça no lugar.<br><em>Cada casco no prazo.</em></h1>
+      <p>Catálogo interno, solicitações, estoque e reposição em uma única plataforma, feita para o ritmo da construção naval.</p>
     </div>
+    <div class="login2-panel">
+    <div class="login2-card">
+      <div class="eyebrow">Acesso interno</div>
+      <h2 class="login2-title">Entrar</h2>
+      <p class="muted">Use seu e-mail corporativo e senha.</p>
+      <% if (typeof loginError !== 'undefined' && loginError) { %>
+        <div class="flash error" role="alert"><%- icon('alert') %><div><%= loginError %></div></div>
+      <% } %>
+      <% for (const f of flash) { %><div class="flash <%= f.type %>" role="status"><div><%= f.message %></div></div><% } %>
+      <form method="post" action="/entrar" class="stack" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="field">
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" autocomplete="username" required value="<%= email %>" autofocus>
+        </div>
+        <div class="field">
+          <label for="password">Senha</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn sand block" type="submit">Entrar</button>
+      </form>
+      <% if (demoUsers.length) { %>
+        <details class="demo-box">
+          <summary><strong>Ambiente de demonstração</strong> — dados fictícios</summary>
+          <p>Senha dos usuários de demonstração: <% if (process.env.DEMO_PASSWORD) { %>a definida em <code>DEMO_PASSWORD</code><% } else { %><code>Okean#Demo2026</code><% } %>. Esta caixa só aparece com <code>DEMO_MODE=1</code>.</p>
+          <table>
+            <tbody>
+            <% for (const d of demoUsers) { %>
+              <tr><td><%= ROLES[d.role] %></td><td class="mono"><%= d.email %></td></tr>
+            <% } %>
+            </tbody>
+          </table>
+        </details>
+      <% } %>
+    </div>
+    </div>
+    <div class="login2-foot">Uso interno · acesso restrito a colaboradores</div>
   </section>
-  <section class="login-form">
-    <h2>Acesso interno</h2>
-    <h1>Entrar</h1>
-    <p class="muted">Use seu e-mail corporativo e senha.</p>
-    <% if (typeof loginError !== 'undefined' && loginError) { %>
-      <div class="flash error" role="alert"><%- icon('alert') %><div><%= loginError %></div></div>
-    <% } %>
-    <% for (const f of flash) { %><div class="flash <%= f.type %>" role="status"><div><%= f.message %></div></div><% } %>
-    <form method="post" action="/entrar" class="stack" novalidate>
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <div class="field">
-        <label for="email">E-mail</label>
-        <input id="email" name="email" type="email" autocomplete="username" required value="<%= email %>" autofocus>
-      </div>
-      <div class="field">
-        <label for="password">Senha</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required>
-      </div>
-      <button class="btn block" type="submit">Entrar</button>
-    </form>
-    <% if (demoUsers.length) { %>
-      <div class="demo-box">
-        <strong>Ambiente de demonstração — dados fictícios.</strong>
-        <p>Senha dos usuários de demonstração: <% if (process.env.DEMO_PASSWORD) { %>a definida na variável <code>DEMO_PASSWORD</code><% } else { %><code>Okean#Demo2026</code><% } %>. Esta caixa só aparece com <code>DEMO_MODE=1</code>; nunca use estes usuários em produção.</p>
-        <table>
-          <thead><tr><th>Perfil</th><th>E-mail</th></tr></thead>
-          <tbody>
-          <% for (const d of demoUsers) { %>
-            <tr><td><%= ROLES[d.role] %></td><td class="mono"><%= d.email %></td></tr>
-          <% } %>
-          </tbody>
-        </table>
-      </div>
-    <% } %>
-  </section>
+
 </div>
 </body>
 </html>

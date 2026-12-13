@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="OKEAN Suprimentos">
+  <!-- Marca original do produto: perfil de iate a motor sobre linha d'água, em anel náutico. -->
+  <defs>
+    <linearGradient id="okg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ead9b4"/><stop offset=".55" stop-color="#c9a96e"/><stop offset="1" stop-color="#a5824b"/></linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="none" stroke="url(#okg)" stroke-width="1.4"/>
+  <!-- casco: linha de cinta subindo até a proa lançada -->
+  <path d="M9.5 34.2 C20 35 38 35 49.5 34.4 L57 28.2 C48 29.4 30 30 15 29.8 Z" fill="url(#okg)"/>
+  <!-- superestrutura em linhas varridas -->
+  <path d="M19 29.6 C21.5 26.2 24.5 24.6 29 24.3 L45.5 24.1 C44.6 25.8 43.6 27.4 42.2 29 Z" fill="url(#okg)"/>
+  <path d="M27.5 24.3 C29.2 22.2 31.6 21 35 20.8 L41.8 20.7 L40.9 24.1 Z" fill="url(#okg)" opacity=".8"/>
+  <!-- faixa de janelas (vazado) -->
+  <path d="M23.6 27.3 C24.6 26.2 26 25.7 28 25.6 L41.8 25.5 L41 26.9 Z" fill="#07182b"/>
+  <!-- ondas -->
+  <path d="M11 40.5 C17 38.2 22 38.2 28 40.5 S39 42.8 45 40.5 S51 38.6 54 39.8" fill="none" stroke="url(#okg)" stroke-width="1.7" stroke-linecap="round"/>
+  <path d="M17 46 C21.5 44.3 25 44.3 29.5 46 S38 47.7 42.5 46" fill="none" stroke="url(#okg)" stroke-width="1.2" stroke-linecap="round" opacity=".65"/>
+</svg>

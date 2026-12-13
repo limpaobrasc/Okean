@@ -1,5 +1,14 @@
 /* OKEAN Suprimentos — folha de estilos original.
    Inspiração: estética náutica contemporânea (azul-marinho profundo, areia, branco, tipografia espaçada). */
+/* Fontes auto-hospedadas (licença SIL OFL — ver public/fonts) */
+@font-face { font-family: "Manrope"; font-weight: 400; font-display: swap; src: url(/static/fonts/manrope-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 500; font-display: swap; src: url(/static/fonts/manrope-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 600; font-display: swap; src: url(/static/fonts/manrope-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 700; font-display: swap; src: url(/static/fonts/manrope-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 400; font-display: swap; src: url(/static/fonts/cormorant-garamond-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 500; font-display: swap; src: url(/static/fonts/cormorant-garamond-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 600; font-display: swap; src: url(/static/fonts/cormorant-garamond-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 500; font-style: italic; font-display: swap; src: url(/static/fonts/cormorant-garamond-latin-500-italic.woff2) format("woff2"); }
 :root {
   --navy-950: #051222;
   --navy-900: #07182b;
@@ -25,10 +34,10 @@
   --danger-bg: #fbe7e5;
   --info: #1c5a86;
   --info-bg: #e6eff6;
-  --radius: 10px;
-  --shadow: 0 1px 2px rgba(7, 24, 43, .06), 0 6px 20px rgba(7, 24, 43, .06);
-  --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(7, 24, 43, .04), 0 10px 30px -12px rgba(7, 24, 43, .14);
+  --sans: "Manrope", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --serif: "Cormorant Garamond", "Palatino Linotype", Georgia, serif;
   --sidebar: 248px;
 }
 * { box-sizing: border-box; }
@@ -38,7 +47,7 @@ a { color: var(--ocean-600); text-decoration: none; }
 a:hover { text-decoration: underline; }
 :focus-visible { outline: 3px solid var(--sand-400); outline-offset: 2px; }
 h1, h2, h3 { margin: 0 0 .5rem; line-height: 1.2; }
-h1 { font-family: var(--serif); font-weight: 400; font-size: 1.9rem; letter-spacing: .01em; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: 2.45rem; letter-spacing: .005em; line-height: 1.05; }
 h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .18em; font-weight: 600; color: var(--navy-700); }
 h3 { font-size: 1rem; font-weight: 600; }
 p { margin: 0 0 .75rem; }
@@ -102,7 +111,7 @@ small, .muted { color: var(--muted); }
 
 .kpi { position: relative; overflow: hidden; padding: 1.1rem 1.25rem; }
 .kpi .label { font-size: .7rem; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
-.kpi .value { font-family: var(--serif); font-size: 2rem; color: var(--navy-800); margin-top: .35rem; line-height: 1.1; }
+.kpi .value { font-family: var(--serif); font-weight: 600; font-size: 2.5rem; color: var(--navy-800); margin-top: .35rem; line-height: 1.1; }
 .kpi .hint { font-size: .8rem; color: var(--muted); margin-top: .25rem; }
 .kpi.accent { background: linear-gradient(135deg, var(--navy-800), var(--ocean-600)); color: var(--white); border: 0; }
 .kpi.accent .label, .kpi.accent .hint { color: #c9d8e6; }
@@ -294,7 +303,7 @@ details.panel + details.panel { margin-top: .6rem; }
   .login-hero { min-height: 260px; padding: 2rem; }
   .login-hero h1 { font-size: 2rem; }
   .login-form { padding: 2rem 1.25rem; }
-  h1 { font-size: 1.55rem; }
+  h1 { font-size: 2rem; }
 }
 @media (max-width: 680px) {
   .grid-4 { grid-template-columns: 1fr 1fr; }
@@ -337,3 +346,64 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85em; 
 .grid > .card + .card, .split > .card + .card { margin-top: 0; }
 .login-hero h1 { max-width: 15ch; }
 .pill { font-family: var(--sans); vertical-align: middle; }
+
+/* =====================================================================
+   v2 — refinamento visual: marca, login com iate, banner do painel
+   ===================================================================== */
+.brand-mark { width: 44px; height: 44px; }
+.brand-text strong { font-family: var(--sans); font-weight: 600; letter-spacing: .42em; font-size: .98rem; }
+.brand-text span { letter-spacing: .34em; font-size: .62rem; color: #c9a96e; }
+.sidebar { background: radial-gradient(140% 60% at 0% 0%, #12324f 0%, transparent 60%), linear-gradient(180deg, #06142a 0%, #0a1f35 100%); border-right: 1px solid rgba(201,169,110,.12); }
+.nav a { font-weight: 500; }
+.nav a[aria-current="page"] { background: linear-gradient(90deg, rgba(201,169,110,.18), rgba(201,169,110,.04)); box-shadow: inset 2px 0 0 #c9a96e; }
+.topbar .crumb { color: #8a96a3; }
+.btn { letter-spacing: .02em; }
+.btn.sand { background: linear-gradient(135deg, #d9c193, #b8965c); border-color: #b8965c; color: #0b1a2c; }
+.btn.sand:hover { background: linear-gradient(135deg, #e2cda4, #c4a165); }
+.card { border-color: #e4e8ec; }
+.page-head .eyebrow { color: #a5824b; }
+
+/* login */
+.login-body { background: #06142a; }
+.login2 { min-height: 100vh; display: grid; grid-template-columns: minmax(380px, 600px) 1fr; background: #06142a url(/static/img/yacht.jpg) center / cover no-repeat; position: relative; }
+.login2::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,16,32,.9) 0%, rgba(5,16,32,.7) 30%, rgba(5,16,32,.15) 55%, rgba(5,16,32,0) 75%), linear-gradient(0deg, rgba(5,16,32,.45) 0%, transparent 35%); }
+.login2 > * { position: relative; }
+.login2-hero { color: #fff; padding: 2.5rem 3rem; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem; min-height: 100vh; }
+.brand-lg .brand-mark { width: 56px; height: 56px; }
+.brand-lg { border: 0; padding: 0; margin: 0; }
+.login2-copy { max-width: 560px; }
+.login2-copy .tag { font-size: .72rem; letter-spacing: .34em; text-transform: uppercase; color: #d9c193; margin-bottom: 1rem; }
+.login2-copy h1 { color: #fff; font-size: clamp(2.4rem, 3.6vw, 3.6rem); font-weight: 500; line-height: 1.02; margin-bottom: 1.1rem; }
+.login2-copy h1 em { color: #e6d3aa; font-style: italic; }
+.login2-copy p { color: #d6e0ea; font-size: 1.05rem; max-width: 44ch; }
+.login2-foot { font-size: .75rem; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+.login2-panel { max-width: 420px; }
+.login2-card { width: 100%; background: rgba(250,249,246,.95); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.5); border-radius: 20px; padding: 1.75rem 1.75rem; box-shadow: 0 30px 80px -20px rgba(0,0,0,.55); }
+.login2-card .eyebrow { font-size: .7rem; letter-spacing: .26em; text-transform: uppercase; color: #a5824b; font-weight: 600; }
+.login2-title { font-family: var(--serif); font-weight: 500; font-size: 2.2rem; text-transform: none; letter-spacing: 0; color: var(--navy-900); margin: .2rem 0 .1rem; }
+.login2-card .demo-box { margin-top: 1.25rem; }
+.login2-card .demo-box summary { cursor: pointer; }
+@media (max-width: 900px) {
+  .login2 { grid-template-columns: 1fr; background-position: 70% center; }
+  .login2::before { background: linear-gradient(180deg, rgba(5,16,32,.35) 0%, rgba(5,16,32,.75) 55%, rgba(5,16,32,.92) 100%); }
+  .login2-hero { min-height: auto; padding: 1.5rem 1.4rem 0; gap: 2.5rem; }
+  .login2-foot { display: none; }
+  .login2-copy h1 { font-size: 2.5rem; }
+  .login2-panel { max-width: none; padding-bottom: 1.5rem; }
+}
+
+/* banner do painel */
+.hero { position: relative; border-radius: 20px; overflow: hidden; min-height: 240px; display: flex; align-items: flex-end; padding: 2rem 2.25rem; margin-bottom: 1.25rem; color: #fff;
+  background: #0b2236 url(/static/img/yacht.jpg) 70% 58% / cover no-repeat; box-shadow: var(--shadow); }
+.hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,16,32,.88) 0%, rgba(5,16,32,.55) 45%, rgba(5,16,32,.05) 75%); }
+.hero > * { position: relative; }
+.hero-inner { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; width: 100%; flex-wrap: wrap; }
+.hero .eyebrow { font-size: .72rem; letter-spacing: .3em; text-transform: uppercase; color: #e1cc9f; font-weight: 600; margin-bottom: .4rem; }
+.hero h1 { color: #fff; font-size: 3rem; margin: 0 0 .35rem; }
+.hero p { color: #d6e0ea; margin: 0; max-width: 52ch; }
+.hero .btn.secondary { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.35); backdrop-filter: blur(6px); }
+.hero .btn.secondary:hover { background: rgba(255,255,255,.2); }
+@media (max-width: 680px) { .hero { min-height: 220px; padding: 1.4rem; background-position: 78% 60%; } .hero h1 { font-size: 2.2rem; } }
+
+.kpi .value, .hero h1, h1 { font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1; }
+.login2-card { color: var(--ink); }
