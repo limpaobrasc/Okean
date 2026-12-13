@@ -6,20 +6,39 @@ const { str, safeInternalPath } = require('../util');
 module.exports = function authRoutes(svc, { demoMode, cookieOptions }) {
   const r = express.Router();
   const limiter = loginLimiter();
+  const isNonProd = () => process.env.NODE_ENV !== 'production';
+
+  const loginState = () => {
+    const nonProd = isNonProd();
+    const demoUsers = (demoMode || nonProd)
+      ? svc.db.prepare('SELECT name, email, role FROM users WHERE is_demo=1 AND active=1 ORDER BY id').all()
+      : [];
+    const emptyDb = nonProd && svc.db.prepare('SELECT COUNT(*) c FROM users').get().c === 0;
+    const demoDefaultPw = (nonProd && !process.env.DEMO_PASSWORD) ? 'Okean#Demo2026' : '';
+    return { demoUsers, emptyDb, demoDefaultPw };
+  };
+
+  const finishLogin = (req, res, next, u, extraAudit = null) => {
+    limiter.reset(req);
+    const returnTo = req.session.returnTo;
+    req.session.regenerate((err) => {
+      if (err) return next(err);
+      req.session.userId = u.id;
+      req.session.loginAt = Date.now();
+      svc.core.audit(u.id, 'login.sucesso', 'user', u.id, extraAudit, req.ip);
+      res.redirect(safeInternalPath(returnTo, '/'));
+    });
+  };
 
   r.get('/entrar', (req, res) => {
     if (req.user) return res.redirect('/');
-    const demoUsers = demoMode
-      ? svc.db.prepare('SELECT name, email, role FROM users WHERE is_demo=1 AND active=1 ORDER BY id').all()
-      : [];
-    res.render('login', { title: 'Entrar', demoUsers, email: '' });
+    res.render('login', { title: 'Entrar', email: '', ...loginState() });
   });
 
   r.post('/entrar', (req, res, next) => {
     const email = str(req.body.email, 200);
     const render = (msg, status = 401) => {
-      const demoUsers = demoMode ? svc.db.prepare('SELECT name, email, role FROM users WHERE is_demo=1 AND active=1 ORDER BY id').all() : [];
-      res.status(status).render('login', { title: 'Entrar', demoUsers, email, loginError: msg });
+      res.status(status).render('login', { title: 'Entrar', email, loginError: msg, ...loginState() });
     };
     if (!limiter.check(req)) return render('Muitas tentativas. Aguarde 15 minutos e tente novamente.', 429);
     const u = svc.users.authenticate(email, req.body.password);
@@ -28,15 +47,45 @@ module.exports = function authRoutes(svc, { demoMode, cookieOptions }) {
       svc.core.audit(null, 'login.falha', 'user', null, { email }, req.ip);
       return render('E-mail ou senha incorretos, ou usuário inativo.');
     }
-    limiter.reset(req);
-    const returnTo = req.session.returnTo;
-    req.session.regenerate((err) => {
-      if (err) return next(err);
-      req.session.userId = u.id;
-      req.session.loginAt = Date.now();
-      svc.core.audit(u.id, 'login.sucesso', 'user', u.id, null, req.ip);
-      res.redirect(safeInternalPath(returnTo, '/'));
-    });
+    finishLogin(req, res, next, u);
+  });
+
+  r.post('/entrar/demo', (req, res, next) => {
+    if (!isNonProd()) {
+      return res.status(404).render('error', { title: 'Página não encontrada', status: 404, message: 'A página solicitada não existe.' });
+    }
+    const email = str(req.body.email, 200);
+    const render = (msg, status = 401) => {
+      res.status(status).render('login', { title: 'Entrar', email, loginError: msg, ...loginState() });
+    };
+    if (!limiter.check(req)) return render('Muitas tentativas. Aguarde 15 minutos e tente novamente.', 429);
+    const demoRow = svc.db.prepare('SELECT id FROM users WHERE lower(email)=lower(?) AND is_demo=1 AND active=1').get(email);
+    const demoPw = process.env.DEMO_PASSWORD || 'Okean#Demo2026';
+    const u = demoRow ? svc.users.authenticate(email, demoPw) : null;
+    if (!u) {
+      limiter.fail(req);
+      return render('Acesso rápido indisponível para este perfil (verifique DEMO_PASSWORD ou informe a senha manualmente).');
+    }
+    finishLogin(req, res, next, u, { modo: 'demo' });
+  });
+
+  r.post('/entrar/popular-demo', (req, res, next) => {
+    if (!isNonProd()) {
+      return res.status(404).render('error', { title: 'Página não encontrada', status: 404, message: 'A página solicitada não existe.' });
+    }
+    try {
+      const count = svc.db.prepare('SELECT COUNT(*) c FROM users').get().c;
+      if (count > 0) {
+        req.flash('info', 'O banco de dados já possui usuários cadastrados.');
+        return res.redirect('/entrar');
+      }
+      const { seed } = require('../../scripts/seed-demo');
+      seed({ db: svc.db, quiet: true });
+      req.flash('success', 'Dados fictícios de demonstração carregados. Escolha um perfil abaixo para entrar.');
+      res.redirect('/entrar');
+    } catch (e) {
+      next(e);
+    }
   });
 
   r.post('/sair', (req, res) => {

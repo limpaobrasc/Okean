@@ -19,8 +19,9 @@
   <title><%= title %> · <%= typeof appName !== 'undefined' ? appName : 'Suprimentos' %></title>
   <link rel="icon" href="/static/img/logo-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
 </head>
-<body>
+<body<% if (typeof previewSid !== 'undefined' && previewSid) { %> data-psid="<%= previewSid %>"<% } %>>
   <main class="content" style="max-width:560px;padding-top:4rem">
     <div class="card empty">
       <%- icon(status === 404 ? 'search' : 'alert') %>

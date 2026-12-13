@@ -825,8 +825,12 @@ dialog.confirm-modal .modal-actions { display: flex; justify-content: flex-end; 
   font-size: .83rem;
 }
 .demo-box summary { cursor: pointer; color: var(--navy-900); }
-.demo-box table { font-size: .8rem; background: transparent; margin-top: .5rem; }
-.demo-box td, .demo-box th { padding: .32rem .35rem; background: transparent; border-color: rgba(140, 106, 53, .18); }
+.demo-box table { width: 100%; font-size: .8rem; background: transparent; margin-top: .5rem; }
+.demo-box td, .demo-box th { padding: .36rem .3rem; background: transparent; border-color: rgba(140, 106, 53, .18); vertical-align: middle; }
+.demo-email { font-size: .74rem; line-height: 1.25; word-break: break-all; }
+.demo-actions { white-space: nowrap; }
+.demo-actions .linklike { margin-right: .45rem; font-size: .76rem; }
+.btn.xs { padding: .28rem .6rem; font-size: .75rem; min-height: 28px; }
 
 /* ----------------------------------------------------- banner do painel */
 .hero {

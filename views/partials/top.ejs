@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="/static/js/app.js" defer></script>
 </head>
-<body>
+<body<% if (typeof previewSid !== 'undefined' && previewSid) { %> data-psid="<%= previewSid %>"<% } %>>
 <a class="skip" href="#conteudo">Pular para o conteúdo principal</a>
 <div class="shell">
   <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-hidden="true" tabindex="-1">

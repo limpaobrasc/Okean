@@ -14,17 +14,17 @@ const { open } = require('../src/db');
 const { createServices } = require('../src/services');
 const { clock } = require('../src/util');
 
-if (process.env.NODE_ENV === 'production') {
-  console.error('Recusado: o gerador de dados de demonstração não roda com NODE_ENV=production.');
-  process.exit(1);
-}
-
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD || 'Okean#Demo2026';
 
-function seed({ dbPath, reset = false, quiet = false } = {}) {
+function seed({ db: existingDb, dbPath, reset = false, quiet = false } = {}) {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Recusado: o gerador de dados de demonstração não roda com NODE_ENV=production.');
+  }
   const file = dbPath || process.env.DB_PATH || path.join(__dirname, '..', 'data', 'okean.db');
-  if (reset && file !== ':memory:') for (const f of [file, file + '-wal', file + '-shm']) if (fs.existsSync(f)) fs.unlinkSync(f);
-  const db = open(file);
+  if (!existingDb && reset && file !== ':memory:') {
+    for (const f of [file, file + '-wal', file + '-shm']) if (fs.existsSync(f)) fs.unlinkSync(f);
+  }
+  const db = existingDb || open(file);
   if (db.prepare('SELECT COUNT(*) c FROM users').get().c > 0) {
     if (!quiet) console.log('O banco já possui dados. Use --reset para recriar.');
     return db;
@@ -224,6 +224,10 @@ function seed({ dbPath, reset = false, quiet = false } = {}) {
 }
 
 if (require.main === module) {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('Recusado: o gerador de dados de demonstração não roda com NODE_ENV=production.');
+    process.exit(1);
+  }
   seed({ reset: process.argv.includes('--reset') });
 }
 

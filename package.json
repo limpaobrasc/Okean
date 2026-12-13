@@ -9,6 +9,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "demo": "node scripts/seed-demo.js && node server.js --demo",
+    "demo:reset": "node scripts/seed-demo.js --reset",
+    "seed": "node scripts/seed-demo.js",
     "seed:demo": "node scripts/seed-demo.js",
     "create-admin": "node scripts/create-admin.js",
     "backup": "node scripts/backup.js",

@@ -355,3 +355,84 @@ test('backup online (scripts/backup.js) gera cópia íntegra em modo WAL com per
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('acesso rápido de demonstração e fallback sem cookies em iframe (DEV_IFRAME_PREVIEW=1) são bloqueados fora do modo dev', async () => {
+  const db = open(':memory:');
+  const dataDir = tmpDataDir();
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevIframe = process.env.DEV_IFRAME_PREVIEW;
+  const prevSecret = process.env.SESSION_SECRET;
+  try {
+    // 1. Em desenvolvimento com DEV_IFRAME_PREVIEW=1, funciona mesmo sem enviar nenhum Cookie (ex.: iframe bloqueando cookies de 3os)
+    process.env.NODE_ENV = 'development';
+    process.env.DEV_IFRAME_PREVIEW = '1';
+    const appIframe = createApp(db, { dataDir });
+    try {
+      const g1 = await request(appIframe).get('/entrar');
+      assert.equal(g1.status, 200);
+      assert.match(g1.text, /Banco ainda sem usuários cadastrados/);
+      const csrf1 = csrfOf(g1.text);
+      const psid1 = (g1.text.match(/name="_psid" value="([^"]+)"/) || [])[1];
+      assert.ok(psid1, 'deve emitir _psid assinado no modo DEV_IFRAME_PREVIEW');
+
+      // Popula dados fictícios sem enviar cabeçalho Cookie
+      const pop = await request(appIframe).post('/entrar/popular-demo').type('form').send({ _csrf: csrf1, _psid: psid1 });
+      assert.equal(pop.status, 302);
+      assert.match(pop.headers.location, /^\/entrar\?_psid=/);
+
+      // Entra com 1 clique no perfil admin de demonstração sem enviar Cookie
+      const g2 = await request(appIframe).get(pop.headers.location);
+      assert.equal(g2.status, 200);
+      assert.match(g2.text, /admin@demo\.okean\.local/);
+      const csrf2 = csrfOf(g2.text);
+      const psid2 = (g2.text.match(/name="_psid" value="([^"]+)"/) || [])[1];
+
+      const loginRes = await request(appIframe).post('/entrar/demo').type('form').send({
+        _csrf: csrf2, _psid: psid2, email: 'admin@demo.okean.local',
+      });
+      assert.equal(loginRes.status, 302);
+      assert.match(loginRes.headers.location, /^\/\?_psid=/);
+
+      // Acessa painel autenticado apenas via _psid assinado (sem Cookie)
+      const dash = await request(appIframe).get(loginRes.headers.location);
+      assert.equal(dash.status, 200);
+      assert.match(dash.text, /Helena Martins/);
+      const authPsid = new URL(loginRes.headers.location, 'http://x').searchParams.get('_psid');
+
+      // 2. Fora do modo DEV_IFRAME_PREVIEW, o parâmetro _psid é completamente ignorado
+      delete process.env.DEV_IFRAME_PREVIEW;
+      const appNormal = createApp(db, { dataDir });
+      try {
+        const denied = await request(appNormal).get(`/?_psid=${encodeURIComponent(authPsid)}`);
+        assert.equal(denied.status, 302);
+        assert.equal(denied.headers.location, '/entrar');
+      } finally {
+        appNormal.locals.sessionStore.close();
+      }
+
+      // 3. Em produção, rotas /entrar/demo e /entrar/popular-demo respondem 404
+      process.env.NODE_ENV = 'production';
+      process.env.SESSION_SECRET = 'segredo-producao-com-mais-de-trinta-e-dois-caracteres-123456';
+      const appProd = createApp(db, { dataDir });
+      try {
+        const agent = request.agent(appProd);
+        const gp = await agent.get('/entrar');
+        assert.ok(!gp.text.includes('/entrar/demo'));
+        const rDemo = await agent.post('/entrar/demo').type('form').send({ _csrf: csrfOf(gp.text), email: 'admin@demo.okean.local' });
+        assert.equal(rDemo.status, 404);
+        const rPop = await agent.post('/entrar/popular-demo').type('form').send({ _csrf: csrfOf(gp.text) });
+        assert.equal(rPop.status, 404);
+      } finally {
+        appProd.locals.sessionStore.close();
+      }
+    } finally {
+      appIframe.locals.sessionStore.close();
+    }
+  } finally {
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prevNodeEnv;
+    if (prevIframe === undefined) delete process.env.DEV_IFRAME_PREVIEW; else process.env.DEV_IFRAME_PREVIEW = prevIframe;
+    if (prevSecret === undefined) delete process.env.SESSION_SECRET; else process.env.SESSION_SECRET = prevSecret;
+    db.close();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});

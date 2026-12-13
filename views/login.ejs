@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="/static/js/app.js" defer></script>
 </head>
-<body class="login-body">
+<body class="login-body"<% if (typeof previewSid !== 'undefined' && previewSid) { %> data-psid="<%= previewSid %>"<% } %>>
 <div class="login2">
   <section class="login2-hero">
     <a class="brand brand-lg" href="/entrar">
@@ -32,6 +32,7 @@
         <% for (const f of flash) { %><div class="flash <%= f.type %>" role="status"><div class="flash-body"><%= f.message %></div></div><% } %>
         <form method="post" action="/entrar" class="stack" novalidate>
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <% if (typeof previewSid !== 'undefined' && previewSid) { %><input type="hidden" name="_psid" value="<%= previewSid %>"><% } %>
           <div class="field">
             <label for="email" class="req">E-mail</label>
             <input id="email" name="email" type="email" maxlength="200" autocomplete="username" required value="<%= email %>" autofocus placeholder="voce@empresa.com.br">
@@ -45,17 +46,38 @@
           </div>
           <button class="btn sand block" type="submit">Entrar</button>
         </form>
+        <% if (typeof emptyDb !== 'undefined' && emptyDb) { %>
+          <div class="demo-box" role="region" aria-label="Inicialização de demonstração">
+            <strong>Banco ainda sem usuários cadastrados</strong>
+            <p class="mt">Para testar agora com dados fictícios, carregue os perfis de demonstração em 1 clique (ou execute <code>npm run demo</code> / <code>npm run create-admin</code> no terminal):</p>
+            <form method="post" action="/entrar/popular-demo" class="mt">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <% if (typeof previewSid !== 'undefined' && previewSid) { %><input type="hidden" name="_psid" value="<%= previewSid %>"><% } %>
+              <button class="btn secondary block" type="submit">Carregar dados de demonstração</button>
+            </form>
+          </div>
+        <% } %>
         <% if (demoUsers.length) { %>
-          <details class="demo-box">
-            <summary><strong>Ambiente de demonstração</strong> — dados fictícios</summary>
-            <p class="mt">Senha de demonstração: <% if (process.env.DEMO_PASSWORD) { %>definida em <code>DEMO_PASSWORD</code><% } else { %><code>Okean#Demo2026</code><% } %>. Clique em um perfil para preencher o e-mail:</p>
+          <details class="demo-box" open>
+            <summary><strong>Ambiente de demonstração</strong> — acesso rápido</summary>
+            <p class="mt">Senha de todos: <% if (process.env.DEMO_PASSWORD) { %>definida em <code>DEMO_PASSWORD</code><% } else { %><code>Okean#Demo2026</code><% } %>. Entre direto com 1 clique:</p>
             <table>
               <tbody>
               <% for (const d of demoUsers) { %>
                 <tr>
-                  <td><strong><%= ROLES[d.role] %></strong></td>
-                  <td class="mono"><%= d.email %></td>
-                  <td class="right"><button type="button" class="linklike" data-fill-email="<%= d.email %>">Usar</button></td>
+                  <td>
+                    <strong><%= ROLES[d.role] %></strong>
+                    <div class="mono muted demo-email"><%= d.email %></div>
+                  </td>
+                  <td class="right demo-actions">
+                    <button type="button" class="linklike" data-fill-email="<%= d.email %>" data-fill-pw="<%= typeof demoDefaultPw !== 'undefined' ? demoDefaultPw : '' %>">Preencher</button>
+                    <form method="post" action="/entrar/demo" class="inline-form">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <% if (typeof previewSid !== 'undefined' && previewSid) { %><input type="hidden" name="_psid" value="<%= previewSid %>"><% } %>
+                      <input type="hidden" name="email" value="<%= d.email %>">
+                      <button type="submit" class="btn xs">Entrar</button>
+                    </form>
+                  </td>
                 </tr>
               <% } %>
               </tbody>

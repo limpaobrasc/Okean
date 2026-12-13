@@ -5,7 +5,7 @@ const { createApp } = require('./src/app');
 if (process.argv.includes('--demo')) process.env.DEMO_MODE = '1';
 
 const PORT = Number(process.env.PORT || 3000);
-const HOST = process.env.HOST || '127.0.0.1';
+const HOST = process.env.HOST || (process.env.CODESPACES === 'true' ? '0.0.0.0' : '127.0.0.1');
 
 const db = open();
 if (process.env.NODE_ENV === 'production') {

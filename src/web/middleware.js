@@ -5,7 +5,7 @@ const { can } = require('../constants');
 const { ServiceError, str, scalar, safeInternalPath } = require('../util');
 
 const MAX_SESSION_LIFETIME_MS = 24 * 3600e3;
-const SENSITIVE_FIELDS = new Set(['_csrf', 'password', 'password_confirm', 'current', 'new_password']);
+const SENSITIVE_FIELDS = new Set(['_csrf', '_psid', 'password', 'password_confirm', 'current', 'new_password']);
 const KNOWN_AUTH_PREFIXES = ['/lojinha', '/solicitacoes', '/estoque', '/compras', '/relatorios', '/notificacoes', '/admin', '/conta'];
 
 /** Armazena sessões no próprio SQLite. */

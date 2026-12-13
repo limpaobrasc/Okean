@@ -4,6 +4,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
+const signature = require('cookie-signature');
 const { createServices } = require('./services');
 const { MAX_SESSION_LIFETIME_MS, SqliteStore, csrf, flash, requireAuth, formState } = require('./web/middleware');
 const { can, ROLES, REQUEST_STATUS, ALERT_STATUS, PO_STATUS, MOVEMENT_TYPES } = require('./constants');
@@ -47,8 +48,8 @@ function cookieOptions() {
   if (isDevIframePreview()) {
     return {
       httpOnly: true,
-      sameSite: 'none',
-      secure: true,
+      sameSite: 'auto',
+      secure: 'auto',
       partitioned: true,
       path: '/',
     };
@@ -69,6 +70,9 @@ function createApp(db, {
   const app = express();
   const sessionStore = new SqliteStore(db);
   const devIframe = isDevIframePreview();
+  const secret = sessionSecret(dataDir);
+  const signPreviewSid = (sid) => `s:${signature.sign(String(sid), secret)}`;
+  const unsignPreviewSid = (raw) => (typeof raw === 'string' && raw.startsWith('s:') ? signature.unsign(raw.slice(2), secret) : false);
   app.locals.svc = svc;
   app.locals.sessionStore = sessionStore;
   app.set('view engine', 'ejs');
@@ -77,6 +81,15 @@ function createApp(db, {
   app.disable('x-powered-by');
 
   app.use((req, res, next) => {
+    if (devIframe) {
+      const host = req.get('host') || '';
+      const isRemoteOrIframe = req.get('sec-fetch-dest') === 'iframe'
+        || req.get('sec-fetch-site') === 'cross-site'
+        || Boolean(host && !/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(host));
+      if (isRemoteOrIframe) {
+        req.headers['x-forwarded-proto'] = 'https';
+      }
+    }
     const csp = [
       "default-src 'self'",
       "img-src 'self' data:",
@@ -135,9 +148,38 @@ function createApp(db, {
 
   app.use(express.urlencoded({ extended: true, limit: '200kb' }));
   app.use(express.json({ limit: '100kb' }));
+  if (devIframe) {
+    app.use((req, res, next) => {
+      const cookieHeader = req.headers.cookie || '';
+      const hasCookie = /(?:^|;\s*)okean\.sid=/.test(cookieHeader);
+      req._hadSessionCookie = hasCookie;
+      const rawPsid = util.scalar((req.body && req.body._psid) || (req.query && req.query._psid));
+      if (req.query && Object.prototype.hasOwnProperty.call(req.query, '_psid')) delete req.query._psid;
+      if (req.body && typeof req.body === 'object' && Object.prototype.hasOwnProperty.call(req.body, '_psid')) delete req.body._psid;
+      if (!hasCookie && rawPsid && unsignPreviewSid(String(rawPsid))) {
+        const encoded = encodeURIComponent(String(rawPsid));
+        req.headers.cookie = cookieHeader ? `${cookieHeader}; okean.sid=${encoded}` : `okean.sid=${encoded}`;
+      }
+      const origRedirect = res.redirect.bind(res);
+      res.redirect = function previewRedirect(statusOrUrl, maybeUrl) {
+        const hasStatus = typeof statusOrUrl === 'number';
+        const target = hasStatus ? maybeUrl : statusOrUrl;
+        if (!req._hadSessionCookie && req.session && req.sessionID && typeof target === 'string' && target.startsWith('/') && !target.startsWith('//')) {
+          try {
+            const u = new URL(target, 'http://okean.preview');
+            u.searchParams.set('_psid', signPreviewSid(req.sessionID));
+            const nextUrl = u.pathname + u.search + u.hash;
+            return hasStatus ? origRedirect(statusOrUrl, nextUrl) : origRedirect(nextUrl);
+          } catch { /* fallback normal */ }
+        }
+        return hasStatus ? origRedirect(statusOrUrl, maybeUrl) : origRedirect(statusOrUrl);
+      };
+      next();
+    });
+  }
   app.use(session({
     store: sessionStore,
-    secret: sessionSecret(dataDir),
+    secret,
     name: 'okean.sid',
     resave: false,
     saveUninitialized: false,
@@ -186,12 +228,21 @@ function createApp(db, {
       appName: svc.core.getSetting('app_name'),
       orgName: svc.core.getSetting('org_name'),
       demoMode,
+      previewSid: '',
       title: '',
       flash: [], errors: {}, old: null,
     });
     next();
   });
   app.use(csrf);
+  if (devIframe) {
+    app.use((req, res, next) => {
+      if (!req._hadSessionCookie && req.session && req.sessionID && (req.user || req.session.csrf)) {
+        res.locals.previewSid = signPreviewSid(req.sessionID);
+      }
+      next();
+    });
+  }
   app.use(flash);
   app.use(formState);
 

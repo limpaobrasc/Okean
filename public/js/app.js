@@ -111,13 +111,17 @@
       return;
     }
 
-    // Preenchimento rápido de e-mail na demonstração
+    // Preenchimento rápido de e-mail (e senha padrão, quando disponível) na demonstração
     var demoBtn = e.target.closest('[data-fill-email]');
     if (demoBtn) {
       var emailInput = document.getElementById('email');
       var pwInput = document.getElementById('password');
+      var demoPw = demoBtn.getAttribute('data-fill-pw') || '';
       if (emailInput) emailInput.value = demoBtn.getAttribute('data-fill-email');
-      if (pwInput) pwInput.focus();
+      if (pwInput) {
+        if (demoPw) pwInput.value = demoPw;
+        pwInput.focus();
+      }
       return;
     }
 
@@ -206,6 +210,28 @@
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && toggle.checked) toggle.checked = false;
+    });
+  }
+
+  // Fallback opcional para pré-visualização em iframe com cookies de terceiros bloqueados (DEV_IFRAME_PREVIEW=1)
+  var psid = document.body && document.body.getAttribute('data-psid');
+  if (psid) {
+    document.querySelectorAll('a[href]').forEach(function (a) {
+      var raw = a.getAttribute('href');
+      if (!raw || raw.charAt(0) !== '/' || raw.slice(0, 2) === '//' || raw.slice(0, 8) === '/static/') return;
+      try {
+        var u = new URL(raw, window.location.origin);
+        u.searchParams.set('_psid', psid);
+        a.setAttribute('href', u.pathname + u.search + u.hash);
+      } catch (_err) { /* ignora */ }
+    });
+    document.querySelectorAll('form').forEach(function (f) {
+      if (f.querySelector('input[name="_psid"]')) return;
+      var inp = document.createElement('input');
+      inp.type = 'hidden';
+      inp.name = '_psid';
+      inp.value = psid;
+      f.appendChild(inp);
     });
   }
 })();
