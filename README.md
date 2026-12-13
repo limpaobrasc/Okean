@@ -6,6 +6,10 @@ Sistema web interno de **gestão de estoque e solicitação de materiais** ("loj
 
 ---
 
+## Testar no navegador sem instalar nada (GitHub Codespaces)
+
+No repositório, clique em **Code → Codespaces → Create codespace on main**. A instalação roda sozinha e o sistema abre numa aba nova (porta 3000), já com os dados de demonstração. Se a aba não abrir, vá em **Ports** e clique no globo da porta 3000.
+
 ## Como executar
 
 Requisitos: **Node.js 20 ou superior** (testado no 22). Não é preciso instalar banco de dados: o SQLite já vem embutido e grava em `data/okean.db`.
