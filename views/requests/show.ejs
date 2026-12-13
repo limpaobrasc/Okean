@@ -219,6 +219,7 @@
     <section class="card">
       <h2>Identificação e destino</h2>
       <dl class="dl">
+        <dt>Embarcação</dt><dd><%= rq.vessel_code ? `${rq.vessel_code} — ${rq.vessel_name}` : '—' %></dd>
         <dt>Centro de custo</dt><dd><%= rq.cost_center_code ? `${rq.cost_center_code} — ${rq.cost_center_name}` : '—' %></dd>
         <dt>Projeto / casco</dt><dd><%= rq.project || '—' %></dd>
         <dt>Justificativa</dt><dd><%= rq.justification || '—' %></dd>

@@ -4,6 +4,7 @@ const stock = require('./stock');
 const requests = require('./requests');
 const purchasing = require('./purchasing');
 const users = require('./users');
+const vesselReport = require('./vessel-report');
 
 function createServices(db) {
   const c = core(db);
@@ -15,6 +16,7 @@ function createServices(db) {
     requests: requests(db, c, s),
     purchasing: purchasing(db, c, s),
     users: users(db, c),
+    vesselReport: vesselReport(db),
   };
 }
 

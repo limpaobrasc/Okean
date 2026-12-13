@@ -11,7 +11,7 @@
 <div class="split">
   <div class="table-wrap"><table class="responsive">
     <thead><tr>
-      <% if (t === 'units' || t === 'cost_centers') { %><th>Código</th><% } %>
+      <% if (t === 'units' || t === 'cost_centers' || t === 'vessels') { %><th>Código</th><% } %>
       <th>Nome</th>
       <% if (t === 'units') { %><th>Frações</th><% } %>
       <% if (t === 'suppliers') { %><th>Contato</th><% } %>
@@ -22,7 +22,7 @@
     <tbody>
     <% for (const r of rows) { %>
       <tr>
-        <% if (t === 'units' || t === 'cost_centers') { %><td data-label="Código" class="mono"><%= r.code %></td><% } %>
+        <% if (t === 'units' || t === 'cost_centers' || t === 'vessels') { %><td data-label="Código" class="mono"><%= r.code %></td><% } %>
         <td data-label="Nome"><strong><%= r.name %></strong></td>
         <% if (t === 'units') { %><td data-label="Frações"><%= r.allows_fraction ? 'Sim (ex.: 2,5)' : 'Não (inteiros)' %></td><% } %>
         <% if (t === 'suppliers') { %><td data-label="Contato"><%= r.contact || '—' %><span class="sub"><%= [r.email, r.phone].filter(Boolean).join(' · ') %></span></td><% } %>
@@ -47,7 +47,7 @@
     <form method="post" action="/admin/cadastros/<%= tipo %>" class="stack" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <% if (editing) { %><input type="hidden" name="id" value="<%= e.id %>"><% } %>
-      <% if (t === 'units' || t === 'cost_centers') { %>
+      <% if (t === 'units' || t === 'cost_centers' || t === 'vessels') { %>
         <div class="field"><label for="code" class="req">Código</label><input id="code" name="code" type="text" maxlength="20" required value="<%= e.code || '' %>" class="mono"></div>
       <% } %>
       <div class="field"><label for="name" class="req">Nome</label><input id="name" name="name" type="text" maxlength="120" required value="<%= e.name || '' %>"></div>

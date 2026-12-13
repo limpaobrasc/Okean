@@ -1,7 +1,7 @@
 'use strict';
 // Service Worker do App do Solicitante (/app).
 // Cacheia apenas ativos estáticos públicos e a tela offline; nunca armazena respostas autenticadas.
-var CACHE_NAME = 'okean-app-shell-v1';
+var CACHE_NAME = 'okean-app-shell-v2';
 var SHELL_ASSETS = [
   '/app/offline',
   '/static/css/app.css',

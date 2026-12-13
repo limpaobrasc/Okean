@@ -19,9 +19,11 @@ module.exports = function requests(db, core, stock) {
 
   function getRequestRow(id) {
     return db.prepare(`SELECT r.*, u.name AS requester_name, u.email AS requester_email, u.department AS requester_department,
-                              cc.code AS cost_center_code, cc.name AS cost_center_name, rv.name AS reviewer_name
+                              cc.code AS cost_center_code, cc.name AS cost_center_name, rv.name AS reviewer_name,
+                              ve.code AS vessel_code, ve.name AS vessel_name
                        FROM requests r JOIN users u ON u.id=r.requester_id
                        LEFT JOIN cost_centers cc ON cc.id=r.cost_center_id
+                       LEFT JOIN vessels ve ON ve.id=r.vessel_id
                        LEFT JOIN users rv ON rv.id=r.reviewer_id
                        WHERE r.id=?`).get(id);
   }
@@ -81,10 +83,13 @@ module.exports = function requests(db, core, stock) {
     const costCenterId = Number(input.cost_center_id) || null;
     const project = str(input.project, 120) || null;
     const justification = str(input.justification, 1000) || null;
-    if (!costCenterId && !project) throw new ServiceError('Informe o centro de custo ou o projeto.', 422, { cost_center_id: 'Obrigatório (ou projeto).' });
+    const vesselId = Number(input.vessel_id) || null;
+    if (vesselId && !db.prepare('SELECT 1 FROM vessels WHERE id=? AND active=1').get(vesselId))
+      throw new ServiceError('Embarcação inválida ou desativada.', 422, { vessel_id: 'Inválida.' });
+    if (!costCenterId && !project && !vesselId) throw new ServiceError('Informe a embarcação, o centro de custo ou o projeto.', 422, { cost_center_id: 'Obrigatório (ou embarcação/projeto).' });
     if (costCenterId && !db.prepare('SELECT 1 FROM cost_centers WHERE id=? AND active=1').get(costCenterId))
       throw new ServiceError('Centro de custo inválido.', 422, { cost_center_id: 'Inválido.' });
-    return { costCenterId, project, justification };
+    return { costCenterId, project, justification, vesselId };
   }
 
   function createRequest(user, input, { submit = false } = {}) {
@@ -92,8 +97,8 @@ module.exports = function requests(db, core, stock) {
       const header = parseHeader(input);
       const items = parseItems(input.items);
       const ts = nowIso();
-      const id = db.prepare(`INSERT INTO requests(requester_id, cost_center_id, project, justification, status, created_at, updated_at)
-                             VALUES (?,?,?,?, 'rascunho', ?, ?)`).run(user.id, header.costCenterId, header.project, header.justification, ts, ts).lastInsertRowid;
+      const id = db.prepare(`INSERT INTO requests(requester_id, cost_center_id, vessel_id, project, justification, status, created_at, updated_at)
+                             VALUES (?,?,?,?,?, 'rascunho', ?, ?)`).run(user.id, header.costCenterId, header.vesselId, header.project, header.justification, ts, ts).lastInsertRowid;
       const year = clock.now().getFullYear();
       db.prepare('UPDATE requests SET code=? WHERE id=?').run(`SOL-${year}-${String(id).padStart(5, '0')}`, id);
       const ins = db.prepare('INSERT INTO request_items(request_id, product_id, qty_requested) VALUES (?,?,?)');
@@ -113,8 +118,8 @@ module.exports = function requests(db, core, stock) {
       const r = getRequestRow(id);
       if (!r || r.requester_id !== user.id) throw new ServiceError('Solicitação não encontrada.', 404);
       if (r.status !== 'rascunho') throw new ServiceError('Só é possível editar solicitações em rascunho.', 409);
-      db.prepare('UPDATE requests SET cost_center_id=?, project=?, justification=?, updated_at=? WHERE id=?')
-        .run(header.costCenterId, header.project, header.justification, nowIso(), id);
+      db.prepare('UPDATE requests SET cost_center_id=?, vessel_id=?, project=?, justification=?, updated_at=? WHERE id=?')
+        .run(header.costCenterId, header.vesselId, header.project, header.justification, nowIso(), id);
       db.prepare('DELETE FROM request_items WHERE request_id=?').run(id);
       const ins = db.prepare('INSERT INTO request_items(request_id, product_id, qty_requested) VALUES (?,?,?)');
       for (const it of items) ins.run(id, it.productId, it.qty);

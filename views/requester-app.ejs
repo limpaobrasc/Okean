@@ -161,15 +161,21 @@
       <form class="mapp-form-card" id="bag-submit-form" hidden novalidate>
         <h3>Destino do material</h3>
         <div class="field">
+          <label for="bag-vessel">Embarcação / casco</label>
+          <select id="bag-vessel" name="vessel_id">
+            <option value="">Não se aplica (uso geral da fábrica)</option>
+          </select>
+        </div>
+        <div class="field mt">
           <label for="bag-cc">Centro de custo</label>
           <select id="bag-cc" name="cost_center_id">
             <option value="">Selecione o centro de custo…</option>
           </select>
         </div>
         <div class="field mt">
-          <label for="bag-project">Projeto / Embarcação (casco)</label>
-          <input type="text" id="bag-project" name="project" maxlength="120" placeholder="Ex.: OKEAN 57 — Casco 14">
-          <div class="help">Informe o centro de custo, o casco/projeto ou ambos.</div>
+          <label for="bag-project">Projeto / observação de destino</label>
+          <input type="text" id="bag-project" name="project" maxlength="120" placeholder="Ex.: Montagem elétrica da popa">
+          <div class="help">Informe a embarcação, o centro de custo ou o projeto (ao menos um).</div>
         </div>
         <div class="field mt">
           <label for="bag-just">Aplicação / Observação para o almoxarifado</label>

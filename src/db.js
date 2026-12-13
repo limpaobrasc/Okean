@@ -212,7 +212,24 @@ CREATE TABLE IF NOT EXISTS user_favorites (
   PRIMARY KEY (user_id, product_id)
 );
 CREATE INDEX IF NOT EXISTS idx_user_favorites_user ON user_favorites(user_id, created_at DESC);
+
+-- Embarcações (cascos) que recebem materiais; base do relatório mensal por embarcação.
+CREATE TABLE IF NOT EXISTS vessels (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  name TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1
+);
 `;
+
+/** Migrações para bancos criados antes de uma mudança de esquema. */
+function migrate(db) {
+  const cols = db.prepare('PRAGMA table_info(requests)').all().map((c) => c.name);
+  if (!cols.includes('vessel_id')) {
+    db.exec('ALTER TABLE requests ADD COLUMN vessel_id INTEGER REFERENCES vessels(id)');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_requests_vessel ON requests(vessel_id)');
+}
 
 const DEFAULT_SETTINGS = {
   org_name: 'OKEAN Yachts',
@@ -234,6 +251,7 @@ function open(dbPath) {
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
   db.exec(SCHEMA);
+  migrate(db);
   const ins = db.prepare('INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) ins.run(k, v);
   return db;

@@ -68,7 +68,7 @@ module.exports = function requestRoutes(svc) {
     if (rq.requester_id !== req.user.id || rq.status !== 'rascunho') { req.flash('error', 'Só rascunhos próprios podem ser editados.'); return res.redirect(back(req)); }
     req.session.cart = Object.fromEntries(rq.items.map((it) => [it.product_id, it.qty_requested]));
     req.session.editingDraft = rq.id;
-    req.session.oldInput = { cost_center_id: rq.cost_center_id, project: rq.project, justification: rq.justification };
+    req.session.oldInput = { cost_center_id: rq.cost_center_id, vessel_id: rq.vessel_id, project: rq.project, justification: rq.justification };
     res.redirect('/lojinha/carrinho');
   }, { back }));
   r.post('/solicitacoes/:id/excluir', action((req, res) => { R.deleteDraft(req.user, reqId(req)); req.flash('success', 'Rascunho excluído.'); res.redirect('/solicitacoes'); }, { back }));

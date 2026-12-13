@@ -59,11 +59,12 @@ module.exports = function shopRoutes(svc) {
   r.get('/lojinha/carrinho', (req, res) => {
     const items = cartItems(req.session.cart);
     const costCenters = db.prepare('SELECT id, code, name FROM cost_centers WHERE active=1 ORDER BY code').all();
+    const vessels = db.prepare('SELECT id, code, name FROM vessels WHERE active=1 ORDER BY code').all();
     const editing = req.session.editingDraft
-      ? db.prepare("SELECT id, code, cost_center_id, project, justification FROM requests WHERE id=? AND requester_id=? AND status='rascunho'").get(req.session.editingDraft, req.user.id)
+      ? db.prepare("SELECT id, code, cost_center_id, vessel_id, project, justification FROM requests WHERE id=? AND requester_id=? AND status='rascunho'").get(req.session.editingDraft, req.user.id)
       : null;
     if (!editing) delete req.session.editingDraft;
-    res.render('shop/cart', { title: 'Minha solicitação', items, costCenters, editing });
+    res.render('shop/cart', { title: 'Minha solicitação', items, costCenters, vessels, editing });
   });
 
   r.post('/lojinha/carrinho/limpar', (req, res) => {
@@ -97,7 +98,7 @@ module.exports = function shopRoutes(svc) {
         if (Number.isFinite(n) && n > 0) cart[pid] = round(n);
       }
       req.session.cart = cart;
-      req.session.oldInput = { cost_center_id: req.body.cost_center_id, project: req.body.project, justification: req.body.justification };
+      req.session.oldInput = { cost_center_id: req.body.cost_center_id, vessel_id: req.body.vessel_id, project: req.body.project, justification: req.body.justification };
       req.flash('success', req.body.remove_item ? 'Item removido da solicitação.' : 'Quantidades atualizadas.');
       return res.redirect('/lojinha/carrinho');
     }

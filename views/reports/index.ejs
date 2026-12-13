@@ -21,6 +21,7 @@
   <% for (const [k, l] of Object.entries(TIPOS)) { %>
     <a href="/relatorios?tipo=<%= k %>" <%- tipo === k ? 'aria-current="page"' : '' %>><%= l %></a>
   <% } %>
+  <a href="/relatorios/embarcacoes">Por embarcação</a>
 </nav>
 
 <form class="filters" method="get" action="/relatorios" role="search">

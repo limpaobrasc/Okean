@@ -450,7 +450,7 @@ small, .muted { color: var(--muted); }
 .field { display: flex; flex-direction: column; gap: .34rem; }
 label, .label-text { font-size: .8rem; font-weight: 600; color: var(--navy-800); letter-spacing: .015em; }
 .req::after { content: " *"; color: var(--danger); }
-input[type=text], input[type=email], input[type=password], input[type=search], input[type=number], input[type=date], select, textarea {
+input[type=text], input[type=email], input[type=password], input[type=search], input[type=number], input[type=date], input[type=month], select, textarea {
   width: 100%; font: inherit; color: var(--ink); background: var(--white);
   border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
   padding: .54rem .72rem; min-height: 40px;
@@ -941,3 +941,4 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .84em; 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+.filters .btns .btn { white-space: nowrap; }

@@ -136,7 +136,7 @@ function requesterAppRoutes(svc) {
   function getEditingDraft(req) {
     if (!req.session || !req.session.editingDraft) return null;
     const row = db.prepare(`
-      SELECT id, code, cost_center_id, project, justification
+      SELECT id, code, cost_center_id, vessel_id, project, justification
       FROM requests
       WHERE id = ? AND requester_id = ? AND status = 'rascunho'
     `).get(req.session.editingDraft, req.user.id);
@@ -215,6 +215,9 @@ function requesterAppRoutes(svc) {
       cost_center_id: rq.cost_center_id || null,
       cost_center_code: rq.cost_center_code || '',
       cost_center_name: rq.cost_center_name || '',
+      vessel_id: rq.vessel_id || null,
+      vessel_code: rq.vessel_code || '',
+      vessel_name: rq.vessel_name || '',
       project: rq.project || '',
       justification: rq.justification || '',
       reviewer_name: rq.reviewer_name || '',
@@ -286,9 +289,10 @@ function requesterAppRoutes(svc) {
     const cart = buildCartState(req.session);
     const editingDraft = getEditingDraft(req);
     const lastReq = db.prepare(`
-      SELECT r.cost_center_id, r.project
+      SELECT r.cost_center_id, r.project, CASE WHEN ve.active = 1 THEN r.vessel_id END AS vessel_id
       FROM requests r
       LEFT JOIN cost_centers cc ON cc.id = r.cost_center_id
+      LEFT JOIN vessels ve ON ve.id = r.vessel_id
       WHERE r.requester_id = ? AND (r.cost_center_id IS NULL OR cc.active = 1)
       ORDER BY r.id DESC
       LIMIT 1
@@ -314,6 +318,7 @@ function requesterAppRoutes(svc) {
     `).all();
 
     const costCenters = db.prepare('SELECT id, code, name FROM cost_centers WHERE active = 1 ORDER BY code').all();
+    const vessels = db.prepare('SELECT id, code, name FROM vessels WHERE active = 1 ORDER BY code').all();
 
     const clarifyRequests = db.prepare(`
       ${REQUEST_CARD_SELECT}
@@ -349,8 +354,10 @@ function requesterAppRoutes(svc) {
       summary: getSummaryCounts(uid),
       categories,
       costCenters,
+      vessels,
       defaults: {
         cost_center_id: editingDraft ? (editingDraft.cost_center_id || '') : (lastReq?.cost_center_id || ''),
+        vessel_id: editingDraft ? (editingDraft.vessel_id || '') : (lastReq?.vessel_id || ''),
         project: editingDraft ? (editingDraft.project || '') : (lastReq?.project || ''),
         justification: editingDraft ? (editingDraft.justification || '') : '',
       },
@@ -521,6 +528,7 @@ function requesterAppRoutes(svc) {
     const submit = req.body.intent !== 'rascunho';
     const input = {
       cost_center_id: req.body.cost_center_id,
+      vessel_id: req.body.vessel_id,
       project: req.body.project,
       justification: req.body.justification,
       items: cart.items.map((it) => ({ product_id: it.product_id, qty: it.qty })),
@@ -652,6 +660,7 @@ function requesterAppRoutes(svc) {
       editingDraft: getEditingDraft(req),
       defaults: {
         cost_center_id: rq.cost_center_id || '',
+        vessel_id: rq.vessel_id || '',
         project: rq.project || '',
         justification: rq.justification || '',
       },
@@ -709,6 +718,7 @@ function requesterAppRoutes(svc) {
       editingDraft: null,
       preset: {
         cost_center_id: ccActive ? rq.cost_center_id : '',
+        vessel_id: rq.vessel_id && db.prepare('SELECT 1 FROM vessels WHERE id = ? AND active = 1').get(rq.vessel_id) ? rq.vessel_id : '',
         project: rq.project || '',
         justification: '',
       },

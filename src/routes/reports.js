@@ -131,6 +131,77 @@ module.exports = function reportRoutes(svc) {
     });
   }));
 
+  // ------------------------------------------- relatório mensal por embarcação
+  const VR = svc.vesselReport;
+  const vesselParam = (v) => (String(v) === '0' ? 0 : parseId(v));
+  function unitsText(units) {
+    return units.map(([u, q]) => `${fmtQty(q)} ${u}`).join(' · ');
+  }
+
+  r.get('/relatorios/embarcacoes', wrap((req, res) => {
+    const mes = /^\d{4}-\d{2}$/.test(String(req.query.mes || '')) ? req.query.mes : VR.currentMonth();
+    const vesselId = req.query.embarcacao !== undefined && req.query.embarcacao !== '' ? vesselParam(req.query.embarcacao) : null;
+    const rep = VR.monthly(mes, { vesselId: vesselId === null || Number.isNaN(vesselId) ? null : vesselId });
+    res.render('reports/vessels', {
+      title: 'Relatório por embarcação', rep, TIPOS, unitsText, showCost: can(req.user, 'stock.cost'),
+      vessels: db.prepare('SELECT id, code, name, active FROM vessels ORDER BY code').all(),
+      selected: vesselId,
+    });
+  }));
+
+  r.get('/relatorios/embarcacoes/exportar', wrap(async (req, res) => {
+    const mes = /^\d{4}-\d{2}$/.test(String(req.query.mes || '')) ? req.query.mes : VR.currentMonth();
+    const formato = req.query.formato === 'csv' ? 'csv' : 'xlsx';
+    const showCost = can(req.user, 'stock.cost');
+    const rep = VR.monthly(mes);
+    const vname = (x) => (x.vessel_id == null ? 'Sem embarcação informada' : `${x.vessel_code} — ${x.vessel_name}`);
+    const itemCols = [
+      ['Embarcação', (x) => vname(x)], ['SKU', (x) => x.sku], ['Produto', (x) => x.name], ['Categoria', (x) => x.category_name],
+      ['Unidade', (x) => x.unit_code], ['Quantidade recebida', (x) => x.qty, 'num'], ['Solicitações', (x) => x.requests, 'num'],
+      ...(showCost ? [['Custo unit. (R$)', (x) => money(x.cost_cents), 'money'], ['Valor estimado (R$)', (x) => money(x.value_cents), 'money']] : []),
+    ];
+    const sumCols = [
+      ['Embarcação', (x) => vname(x)], ['Solicitações atendidas', (x) => x.requests, 'num'], ['Produtos distintos', (x) => x.products, 'num'],
+      ['Quantidades por unidade', (x) => unitsText(x.units)],
+      ...(showCost ? [['Valor estimado (R$)', (x) => money(x.value_cents), 'money']] : []),
+    ];
+    const stamp = rep.range.mes.replace('-', '');
+    svc.core.audit(req.user.id, 'relatorio.exportado', 'report', null, { tipo: 'embarcacoes', formato, mes: rep.range.mes, linhas: rep.items.length });
+    res.setHeader('Content-Disposition', `attachment; filename="okean-embarcacoes-${stamp}.${formato}"`);
+    if (formato === 'csv') {
+      res.type('text/csv; charset=utf-8');
+      const lines = [itemCols.map((c) => csvEscape(c[0])).join(';')];
+      for (const x of rep.items) lines.push(itemCols.map((c) => csvEscape(c[1](x), c[2])).join(';'));
+      return res.send('﻿' + lines.join('\r\n'));
+    }
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'OKEAN Suprimentos';
+    const sheet = (name, cols, rows, title) => {
+      const ws = wb.addWorksheet(name);
+      ws.addRow([title]).font = { bold: true, size: 13 };
+      ws.addRow([]);
+      const header = ws.addRow(cols.map((c) => c[0]));
+      header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B2236' } };
+      for (const x of rows) ws.addRow(cols.map((c) => xlsxSafeValue(c[1](x))));
+      cols.forEach((c, i) => {
+        const col = ws.getColumn(i + 1);
+        col.width = Math.max(14, c[0].length + 4, i === 0 ? 34 : 0, c[0] === 'Produto' ? 44 : 0, c[0] === 'Quantidades por unidade' ? 36 : 0);
+        if (c[2] === 'money') col.numFmt = '"R$" #,##0.00';
+        if (c[2] === 'num') col.numFmt = '#,##0.###';
+      });
+      ws.views = [{ state: 'frozen', ySplit: 3 }];
+      ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: cols.length } };
+      return ws;
+    };
+    const titulo = `Materiais recebidos por embarcação — ${rep.range.label}`;
+    sheet('Resumo', sumCols, rep.summary, titulo);
+    sheet('Itens', itemCols, rep.items, `${titulo} (item a item)`);
+    res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    await wb.xlsx.write(res);
+    res.end();
+  }));
+
   r.get('/relatorios/exportar', wrap(async (req, res) => {
     const tipo = TIPOS[req.query.tipo] ? req.query.tipo : 'estoque';
     const formato = req.query.formato === 'xlsx' ? 'xlsx' : 'csv';

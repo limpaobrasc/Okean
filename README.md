@@ -128,6 +128,19 @@ Com `NODE_ENV=production`, o servidor **se recusa a iniciar** se existirem usuá
 
 **Acessibilidade:** contraste adequado, foco visível, rótulos em todos os campos, status com texto (não só cor), link "pular para o conteúdo", menu móvel que funciona sem JavaScript e tabelas que viram cartões no celular.
 
+
+## Relatório mensal por embarcação
+
+Em **Relatórios → Por embarcação** (`/relatorios/embarcacoes`) o almoxarife, o comprador e o administrador veem, para um mês escolhido, quanto material cada casco recebeu:
+
+- por embarcação: solicitações atendidas, produtos distintos, quantidades por unidade (por exemplo, `15 M · 10 PAR · 4 UN`) e valor estimado;
+- "Ver itens": a lista de produtos de uma embarcação no mês, com quantidade, número de solicitações, custo unitário e valor;
+- exportação em Excel (abas **Resumo** e **Itens**) ou CSV.
+
+Como é calculado: entram as saídas geradas pelo aceite das solicitações, menos os estornos (cancelamentos e alterações), lançadas dentro do mês no fuso de São Paulo. Pedidos só enviados ou recusados não entram. Uma devolução de material entregue em mês anterior aparece como quantidade negativa no mês em que ocorreu. Os valores usam o custo unitário atual do produto.
+
+As embarcações são cadastradas em **Administração → Embarcações**. O solicitante escolhe a embarcação ao enviar o pedido, tanto pela lojinha quanto pelo App do Solicitante. Pedidos antigos, sem embarcação, aparecem como "Sem embarcação informada". Bancos já existentes recebem a nova coluna automaticamente na primeira inicialização.
+
 ## O que depende de configuração externa
 
 | Item | Situação |

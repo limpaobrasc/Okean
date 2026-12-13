@@ -59,6 +59,10 @@ function seed({ db: existingDb, dbPath, reset = false, quiet = false } = {}) {
     for (const [code, name] of [['CC-110', 'Laminação e casco'], ['CC-220', 'Montagem elétrica'], ['CC-330', 'Hidráulica e propulsão'],
       ['CC-440', 'Marcenaria e acabamento'], ['CC-550', 'Manutenção da fábrica'], ['CC-660', 'Pós-venda e garantia']])
       cc[code] = db.prepare('INSERT INTO cost_centers(code,name) VALUES (?,?)').run(code, name).lastInsertRowid;
+    const ves = {};
+    for (const [code, name] of [['C14', 'OKEAN 57 — Casco 14 (fictício)'], ['C31', 'OKEAN 52 — Casco 31 (fictício)'],
+      ['C03', 'OKEAN 80 — Casco 03 (fictício)'], ['C22', 'OKEAN 57 — Casco 22 (fictício)']])
+      ves[code] = db.prepare('INSERT INTO vessels(code,name) VALUES (?,?)').run(code, name).lastInsertRowid;
 
     // -------------------------------------------------------------- usuários
     const hash = bcrypt.hashSync(DEMO_PASSWORD, 10);
@@ -153,6 +157,7 @@ function seed({ db: existingDb, dbPath, reset = false, quiet = false } = {}) {
       const u = user(who);
       const id = R.createRequest(u, {
         cost_center_id: cc[ccCode], project: pick(projects, i),
+        vessel_id: pick([ves.C14, ves.C31, ves.C03, ''], i),
         justification: pick(['Montagem do quadro elétrico de popa.', 'Reposição para a célula de laminação.', 'Instalação do sistema de água doce.', 'Acabamento interno da cabine.', ''], i),
         items: items.map(([sku, qty]) => ({ product_id: pid[sku], qty })),
       });
@@ -211,6 +216,33 @@ function seed({ db: existingDb, dbPath, reset = false, quiet = false } = {}) {
       }
     });
     log(`Alertas gerados no histórico: ${alerts.length}`);
+
+    // Movimento recente (mês corrente) para o relatório mensal por embarcação.
+    t = Math.max(t, Date.now() - 9 * 86400e3);
+    const stepH = Math.max(0.5, (Date.now() - 2 * 3600e3 - t) / 3600e3 / 6); // distribui até agora, sem datas futuras
+    const recent = [
+      ['sol', 'CC-220', 'C22', [['ELE-CABO-2.5-ES', 40], ['ELE-FITA-ISOL', 2], ['FIX-A4-M6x20', 2]]],
+      ['sol2', 'CC-110', 'C14', [['SEG-OCULOS-INC', 4], ['SEG-PROT-AUR', 10], ['FIX-A2-AUTO-4x25', 2]]],
+      ['sol', 'CC-330', 'C31', [['HID-ABRAC-16-25', 12], ['HID-MANG-19-ATOX', 6.5]]],
+      ['sol2', 'CC-440', 'C22', [['MAN-PANO-MICRO', 2], ['FER-LIXA-P120', 1], ['MAN-DESENG-5L', 4]]],
+      ['sol', 'CC-220', 'C14', [['ELE-CABO-6-ES', 15], ['ELE-TERM-OLHAL-6', 1]]],
+      ['sol2', 'CC-550', '', [['SEG-LUVA-NITR-G', 2], ['MAN-ACETONA', 5]]],
+    ];
+    recent.forEach(([who, ccCode, vCode, items], i) => {
+      advance(stepH * 0.7);
+      const u = user(who);
+      const id = R.createRequest(u, {
+        cost_center_id: cc[ccCode], vessel_id: vCode ? ves[vCode] : '', project: vCode ? '' : 'Manutenção da linha de laminação',
+        items: items.map(([sku, qty]) => ({ product_id: pid[sku], qty })),
+      });
+      R.submitRequest(u, id);
+      advance(stepH * 0.1);
+      try {
+        R.acceptRequest(user('almox'), id, { notes: 'Separado no balcão 1.' });
+        advance(stepH * 0.2);
+        R.markDelivered(user('almox'), id, 'Retirado no balcão do almoxarifado.');
+      } catch (e) { log('Pedido recente mantido em análise:', e.message); }
+    });
 
     // Favoritos iniciais dos solicitantes no aplicativo móvel (/app)
     const favIns = db.prepare('INSERT OR IGNORE INTO user_favorites(user_id, product_id) VALUES (?, ?)');

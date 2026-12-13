@@ -53,6 +53,16 @@
   <section class="card">
     <h2>Destino e justificativa</h2>
     <div class="form-grid">
+      <div class="field full <%= errors.vessel_id ? 'has-error' : '' %>">
+        <label for="vessel_id">Embarcação / casco</label>
+        <select id="vessel_id" name="vessel_id">
+          <option value="">Não se aplica (uso geral da fábrica)</option>
+          <% const vSel = String(o.vessel_id ?? (editing ? editing.vessel_id : '') ?? ''); %>
+          <% for (const v of vessels) { %><option value="<%= v.id %>" <%= vSel === String(v.id) ? 'selected' : '' %>><%= v.code %> — <%= v.name %></option><% } %>
+        </select>
+        <span class="help">Usado no relatório mensal de materiais recebidos por embarcação.</span>
+        <% if (errors.vessel_id) { %><span class="err"><%= errors.vessel_id %></span><% } %>
+      </div>
       <div class="field <%= errors.cost_center_id ? 'has-error' : '' %>">
         <label for="cost_center_id">Centro de custo</label>
         <select id="cost_center_id" name="cost_center_id">
@@ -60,11 +70,11 @@
           <% const ccSel = String(o.cost_center_id ?? (editing ? editing.cost_center_id : '') ?? ''); %>
           <% for (const c of costCenters) { %><option value="<%= c.id %>" <%= ccSel === String(c.id) ? 'selected' : '' %>><%= c.code %> — <%= c.name %></option><% } %>
         </select>
-        <span class="help">Informe o centro de custo ou o projeto/casco (ao menos um dos dois).</span>
+        <span class="help">Informe a embarcação, o centro de custo ou o projeto (ao menos um).</span>
         <% if (errors.cost_center_id) { %><span class="err"><%= errors.cost_center_id %></span><% } %>
       </div>
       <div class="field">
-        <label for="project">Projeto / embarcação</label>
+        <label for="project">Projeto / observação de destino</label>
         <input id="project" name="project" type="text" maxlength="120" value="<%= o.project ?? (editing ? editing.project || '' : '') %>" placeholder="Ex.: Casco 14 — Montagem elétrica">
       </div>
       <div class="field full">

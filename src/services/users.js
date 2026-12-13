@@ -115,6 +115,7 @@ module.exports = function users(db, core) {
     units: { fields: ['code', 'name', 'allows_fraction'], label: 'Unidade', unique: 'code' },
     suppliers: { fields: ['name', 'contact', 'email', 'phone'], label: 'Fornecedor', unique: 'name' },
     cost_centers: { fields: ['code', 'name'], label: 'Centro de custo', unique: 'code' },
+    vessels: { fields: ['code', 'name'], label: 'Embarcação', unique: 'code' },
   };
 
   function saveLookup(actor, table, id, input) {
@@ -143,7 +144,7 @@ module.exports = function users(db, core) {
   }
 
   function toggleLookup(actor, table, id) {
-    if (!['categories', 'suppliers', 'cost_centers'].includes(table)) throw new ServiceError('Cadastro inválido.', 404);
+    if (!['categories', 'suppliers', 'cost_centers', 'vessels'].includes(table)) throw new ServiceError('Cadastro inválido.', 404);
     const r = db.prepare(`UPDATE ${table} SET active = 1 - active WHERE id=?`).run(id);
     if (!r.changes) throw new ServiceError('Registro não encontrado.', 404);
     core.audit(actor.id, `cadastro.${table}.ativo`, table, id);

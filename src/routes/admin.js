@@ -10,6 +10,7 @@ const LOOKUP_PAGES = {
   unidades: { table: 'units', title: 'Unidades de medida' },
   fornecedores: { table: 'suppliers', title: 'Fornecedores' },
   'centros-de-custo': { table: 'cost_centers', title: 'Centros de custo' },
+  embarcacoes: { table: 'vessels', title: 'Embarcações' },
 };
 
 module.exports = function adminRoutes(svc) {
@@ -68,7 +69,8 @@ module.exports = function adminRoutes(svc) {
     const cfg = LOOKUP_PAGES[req.params.tipo];
     if (!cfg) throw new ServiceError('Cadastro não encontrado.', 404);
     const usage = { categories: 'category_id', units: 'unit_id', suppliers: 'supplier_id' }[cfg.table];
-    const rows = db.prepare(`SELECT t.*${usage ? `, (SELECT COUNT(*) FROM products WHERE ${usage}=t.id) uso` : ', (SELECT COUNT(*) FROM requests WHERE cost_center_id=t.id) uso'} FROM ${cfg.table} t ORDER BY ${cfg.table === 'units' || cfg.table === 'cost_centers' ? 'code' : 'name'}`).all();
+    const reqCol = cfg.table === 'vessels' ? 'vessel_id' : 'cost_center_id';
+    const rows = db.prepare(`SELECT t.*${usage ? `, (SELECT COUNT(*) FROM products WHERE ${usage}=t.id) uso` : `, (SELECT COUNT(*) FROM requests WHERE ${reqCol}=t.id) uso`} FROM ${cfg.table} t ORDER BY ${['units', 'cost_centers', 'vessels'].includes(cfg.table) ? 'code' : 'name'}`).all();
     const editId = parseId(req.query.editar);
     const editing = editId ? rows.find((x) => x.id === editId) : null;
     res.render('admin/lookup', { title: cfg.title, cfg, tipo: req.params.tipo, rows, editing, LOOKUP_PAGES });

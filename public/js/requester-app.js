@@ -17,7 +17,8 @@
     summary: { activeCount: 0, pickupCount: 0, clarifyCount: 0, draftCount: 0, unreadCount: 0 },
     categories: [],
     costCenters: [],
-    defaults: { cost_center_id: '', project: '', justification: '' },
+    vessels: [],
+    defaults: { cost_center_id: '', vessel_id: '', project: '', justification: '' },
     editingDraft: null,
     favoriteIds: new Set(),
     favorites: [],
@@ -391,6 +392,17 @@
     });
     sel.innerHTML = opts;
 
+    var vsel = document.getElementById('bag-vessel');
+    if (vsel) {
+      var vcur = vsel.value || state.defaults.vessel_id || '';
+      var vopts = '<option value="">Não se aplica (uso geral da fábrica)</option>';
+      (state.vessels || []).forEach(function (v) {
+        var selected = String(vcur) === String(v.id) ? ' selected' : '';
+        vopts += '<option value="' + v.id + '"' + selected + '>' + esc(v.code + ' — ' + v.name) + '</option>';
+      });
+      vsel.innerHTML = vopts;
+    }
+
     if (!state.bagFormDirty) {
       var proj = document.getElementById('bag-project');
       var just = document.getElementById('bag-just');
@@ -675,6 +687,7 @@
       state.summary = data.summary || state.summary;
       state.categories = data.categories || [];
       state.costCenters = data.costCenters || [];
+      state.vessels = data.vessels || [];
       state.defaults = data.defaults || state.defaults;
       state.editingDraft = data.editingDraft || null;
       state.favoriteIds = new Set(data.favoriteIds || []);
@@ -923,12 +936,14 @@
     if (form.id === 'bag-submit-form') {
       e.preventDefault();
       var ccVal = document.getElementById('bag-cc').value;
+      var vesselEl = document.getElementById('bag-vessel');
+      var vesselVal = vesselEl ? vesselEl.value : '';
       var projVal = document.getElementById('bag-project').value;
       var justVal = document.getElementById('bag-just').value;
       var intent = (e.submitter && e.submitter.getAttribute('data-submit-intent')) || state.submitIntent || 'enviar';
       apiFetch('/app/api/sacola/enviar', {
         method: 'POST',
-        body: { intent: intent, cost_center_id: ccVal, project: projVal, justification: justVal }
+        body: { intent: intent, cost_center_id: ccVal, vessel_id: vesselVal, project: projVal, justification: justVal }
       }).then(function (data) {
         syncCartIndex([]);
         state.editingDraft = null;

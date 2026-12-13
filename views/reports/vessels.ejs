@@ -1,0 +1,94 @@
+<%- include('../partials/top') %>
+<% const r = rep.range;
+   const exportHref = (f) => `/relatorios/embarcacoes/exportar?mes=${r.mes}&formato=${f}`;
+   const linkMes = (m) => `/relatorios/embarcacoes?mes=${m}${selected !== null && selected !== undefined ? '&embarcacao=' + selected : ''}`;
+   const maxV = Math.max(1, ...rep.summary.map(s => s.value_cents || 0));
+   const vlabel = (s) => s.vessel_id == null ? 'Sem embarcação informada' : `${s.vessel_code} — ${s.vessel_name}`; %>
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Relatório mensal</div>
+    <h1>Materiais recebidos por embarcação</h1>
+    <p>O que saiu do almoxarifado para cada casco em <strong><%= r.label %></strong>: saídas por aceite de solicitações, descontados os estornos do mês.</p>
+  </div>
+  <div class="actions">
+    <a class="btn secondary" href="<%= exportHref('csv') %>"><%- icon('download') %>Exportar CSV</a>
+    <a class="btn teal" href="<%= exportHref('xlsx') %>"><%- icon('download') %>Exportar Excel (.xlsx)</a>
+  </div>
+</div>
+
+<nav class="tabs" aria-label="Tipo de relatório">
+  <% for (const [k, l] of Object.entries(TIPOS)) { %><a href="/relatorios?tipo=<%= k %>"><%= l %></a><% } %>
+  <a href="/relatorios/embarcacoes" aria-current="page">Por embarcação</a>
+</nav>
+
+<form class="filters" method="get" action="/relatorios/embarcacoes">
+  <div class="field"><label for="mes">Mês</label><input id="mes" type="month" name="mes" value="<%= r.mes %>" pattern="\d{4}-\d{2}" required></div>
+  <div class="field grow"><label for="embarcacao">Embarcação (detalhar itens)</label>
+    <select id="embarcacao" name="embarcacao" data-autosubmit>
+      <option value="">Todas — apenas o resumo</option>
+      <% for (const v of vessels) { %><option value="<%= v.id %>" <%= selected === v.id ? 'selected' : '' %>><%= v.code %> — <%= v.name %><%= v.active ? '' : ' (inativa)' %></option><% } %>
+      <option value="0" <%= selected === 0 ? 'selected' : '' %>>Sem embarcação informada</option>
+    </select>
+  </div>
+  <div class="btns">
+    <a class="btn ghost" href="<%= linkMes(r.prev) %>" aria-label="Mês anterior">‹ Anterior</a>
+    <button class="btn">Ver relatório</button>
+    <a class="btn ghost" href="<%= linkMes(r.next) %>" aria-label="Próximo mês">Próximo ›</a>
+  </div>
+</form>
+
+<section class="grid grid-4" aria-label="Totais do mês">
+  <div class="card kpi accent"><div class="label">Embarcações atendidas</div><div class="value"><%= rep.totals.vessels %></div><div class="hint"><%= r.label %></div></div>
+  <div class="card kpi"><div class="label">Produtos distintos</div><div class="value"><%= rep.totals.products %></div><div class="hint">entregues no mês</div></div>
+  <div class="card kpi"><div class="label">Solicitações atendidas</div><div class="value"><%= rep.totals.requests %></div><div class="hint">com material entregue</div></div>
+  <div class="card kpi"><div class="label">Valor estimado</div><div class="value"><%= showCost ? fmt.fmtMoney(rep.totals.value_cents) : '—' %></div><div class="hint">pelo custo atual dos itens</div></div>
+</section>
+
+<section class="card mt">
+  <div class="card-head"><h2>Resumo por embarcação</h2><span class="muted"><%= r.label %></span></div>
+  <% if (!rep.summary.length) { %>
+    <%- include('../partials/empty', { heading: 'Nenhum material entregue neste mês', text: 'O relatório considera solicitações aceitas (com baixa no estoque) no período. Escolha outro mês ou registre a embarcação nos pedidos.', ic: 'reports' }) %>
+  <% } else { %>
+  <div class="table-wrap"><table class="responsive">
+    <thead><tr><th>Embarcação</th><th class="num">Solicitações</th><th class="num">Produtos distintos</th><th>Quantidades recebidas</th><% if (showCost) { %><th>Valor estimado</th><% } %><th><span class="sr-only">Detalhar</span></th></tr></thead>
+    <tbody>
+    <% for (const s of rep.summary) { const vid = s.vessel_id == null ? 0 : s.vessel_id; %>
+      <tr>
+        <td data-label="Embarcação"><strong><%= vlabel(s) %></strong></td>
+        <td class="num" data-label="Solicitações"><%= s.requests %></td>
+        <td class="num" data-label="Produtos"><%= s.products %></td>
+        <td data-label="Quantidades"><%= unitsText(s.units) || '—' %></td>
+        <% if (showCost) { %><td data-label="Valor"><svg class="meter" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" fill="#eef1f4"/><rect width="<%= Math.max(0, 100 * (s.value_cents || 0) / maxV) %>" height="6" rx="3" fill="#b28e54"/></svg><span class="sub"><%= fmt.fmtMoney(s.value_cents) %><%= s.missing_cost ? ` · ${s.missing_cost} item(ns) sem custo` : '' %></span></td><% } %>
+        <td data-label=""><a class="btn ghost sm" href="/relatorios/embarcacoes?mes=<%= r.mes %>&embarcacao=<%= vid %>#itens">Ver itens</a></td>
+      </tr>
+    <% } %>
+    </tbody>
+  </table></div>
+  <% } %>
+</section>
+
+<% if (rep.detail) { const d = rep.detail; %>
+<section class="card mt" id="itens">
+  <div class="card-head"><h2><%= d.vessel.id ? `${d.vessel.code} — ${d.vessel.name}` : d.vessel.name %> · itens recebidos</h2><span class="muted"><%= r.label %></span></div>
+  <% if (!d.items.length) { %>
+    <%- include('../partials/empty', { heading: 'Esta embarcação não recebeu materiais neste mês', ic: 'inbox' }) %>
+  <% } else { %>
+  <div class="table-wrap"><table class="responsive">
+    <thead><tr><th>Produto</th><th>Categoria</th><th class="num">Quantidade recebida</th><th class="num">Solicitações</th><% if (showCost) { %><th class="num">Custo unit.</th><th class="num">Valor estimado</th><% } %></tr></thead>
+    <tbody>
+    <% for (const it of d.items) { %>
+      <tr>
+        <td data-label="Produto"><a href="/estoque/<%= it.product_id %>"><%= it.name %></a><span class="sub mono"><%= it.sku %></span></td>
+        <td data-label="Categoria"><%= it.category_name %></td>
+        <td class="num <%= it.qty < 0 ? 'neg' : '' %>" data-label="Quantidade"><strong><%= fmt.fmtQty(it.qty) %></strong> <%= it.unit_code %><% if (it.qty < 0) { %><span class="sub">devolução líquida no mês</span><% } %></td>
+        <td class="num" data-label="Solicitações"><%= it.requests %></td>
+        <% if (showCost) { %><td class="num" data-label="Custo unit."><%= fmt.fmtMoney(it.cost_cents) %></td><td class="num" data-label="Valor"><%= fmt.fmtMoney(it.value_cents) %></td><% } %>
+      </tr>
+    <% } %>
+    </tbody>
+  </table></div>
+  <% } %>
+</section>
+<% } %>
+<p class="muted mt">Considera apenas solicitações aceitas pelo almoxarifado (com baixa no estoque). Estornos de cancelamentos ou alterações no mesmo mês são descontados; uma quantidade negativa indica devolução de material entregue em mês anterior. Os valores usam o custo unitário atual de cada produto.</p>
+<%- include('../partials/bottom') %>
