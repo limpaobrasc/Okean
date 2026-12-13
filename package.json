@@ -1,0 +1,31 @@
+{
+  "name": "okean-suprimentos",
+  "version": "1.0.0",
+  "description": "Gestão de estoque e solicitação de materiais (lojinha interna) — OKEAN",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node scripts/seed-demo.js && node server.js --demo",
+    "demo:reset": "node scripts/seed-demo.js --reset",
+    "seed": "node scripts/seed-demo.js",
+    "create-admin": "node scripts/create-admin.js",
+    "test": "node --test --test-concurrency=1 test/flows.test.js test/http.test.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
+    "ejs": "^7.0.2",
+    "exceljs": "^4.4.0",
+    "express": "^4.22.3",
+    "express-session": "^1.19.0",
+    "nodemailer": "^10.6.6"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,26 @@
+<%- include('partials/top') %>
+<div class="page-head"><div><div class="eyebrow">Conta</div><h1>Minha conta</h1></div></div>
+<div class="grid grid-2">
+  <section class="card">
+    <h2>Dados</h2>
+    <dl class="dl">
+      <dt>Nome</dt><dd><%= user.name %></dd>
+      <dt>E-mail</dt><dd><%= user.email %></dd>
+      <dt>Perfil</dt><dd><%= ROLES[user.role] %></dd>
+      <dt>Setor</dt><dd><%= user.department || '—' %></dd>
+      <dt>Último acesso</dt><dd><%= fmt.fmtDateTime(user.last_login_at) %></dd>
+    </dl>
+    <p class="muted">Para alterar nome, perfil ou setor, fale com o administrador do sistema.</p>
+  </section>
+  <section class="card">
+    <h2>Alterar senha</h2>
+    <form method="post" action="/conta/senha" class="stack" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field <%= errors.current ? 'has-error' : '' %>"><label for="current" class="req">Senha atual</label><input id="current" type="password" name="current" autocomplete="current-password" required><% if (errors.current) { %><span class="err"><%= errors.current %></span><% } %></div>
+      <div class="field <%= errors.password ? 'has-error' : '' %>"><label for="password" class="req">Nova senha</label><input id="password" type="password" name="password" autocomplete="new-password" minlength="10" required><span class="help">Mínimo de 10 caracteres, com letras e números.</span><% if (errors.password) { %><span class="err"><%= errors.password %></span><% } %></div>
+      <div class="field"><label for="password_confirm" class="req">Confirme a nova senha</label><input id="password_confirm" type="password" name="password_confirm" autocomplete="new-password" required></div>
+      <div class="form-actions"><button class="btn">Salvar nova senha</button></div>
+    </form>
+  </section>
+</div>
+<%- include('partials/bottom') %>

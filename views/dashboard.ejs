@@ -1,0 +1,133 @@
+<%- include('partials/top') %>
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><%= fmt.fmtDate(new Date().toISOString()) %></div>
+    <h1>Olá, <%= user.name.split(' ')[0] %>.</h1>
+    <p><%= full ? 'Visão geral do almoxarifado e das solicitações.' : 'Acompanhe suas solicitações de materiais.' %></p>
+  </div>
+  <div class="actions">
+    <a class="btn sand" href="/lojinha"><%- icon('shop') %>Solicitar materiais</a>
+    <% if (can('stock.manage')) { %><a class="btn secondary" href="/estoque/novo"><%- icon('plus') %>Novo produto</a><% } %>
+  </div>
+</div>
+
+<% if (mine.clarify) { %>
+  <div class="flash warning" role="status"><%- icon('alert') %><div>Você tem <strong><%= mine.clarify %></strong> solicitação(ões) aguardando esclarecimento. <a href="/solicitacoes">Responder agora</a>.</div></div>
+<% } %>
+
+<% if (full) { %>
+<section class="grid grid-4" aria-label="Indicadores">
+  <div class="card kpi accent"><div class="label">Itens cadastrados</div><div class="value"><%= full.items %></div><div class="hint">ativos no catálogo</div><a class="stretch" href="/estoque" aria-label="Ver estoque"></a></div>
+  <div class="card kpi"><div class="label">Valor estimado</div><div class="value"><%= fmt.fmtMoney(full.value.v || 0) %></div><div class="hint"><%= full.value.missing ? `${full.value.missing} item(ns) sem custo informado` : 'todos os itens com custo' %></div></div>
+  <div class="card kpi <%= full.low ? 'alert' : '' %>"><div class="label">No mínimo ou abaixo</div><div class="value"><%= full.low %></div><div class="hint"><%= full.out %> indisponível(is)</div><a class="stretch" href="/estoque?situacao=critico" aria-label="Ver itens críticos"></a></div>
+  <div class="card kpi"><div class="label">Aguardando análise</div><div class="value"><%= full.pending %></div><div class="hint"><%= full.notPicked %> aceito(s) não retirado(s)</div><a class="stretch" href="/solicitacoes?visao=fila" aria-label="Ver fila"></a></div>
+</section>
+
+<div class="split mt">
+  <div class="stack">
+    <section class="card" aria-labelledby="h-weekly">
+      <div class="card-head"><h2 id="h-weekly">Entradas e saídas por semana</h2><span class="muted">últimas 8 semanas · nº de lançamentos</span></div>
+      <% const maxW = Math.max(4, Math.ceil(Math.max(...full.weekly.map(w => Math.max(w.entradas || 0, w.saidas || 0))) / 4) * 4); const W = 640, H = 200, pad = 28, bw = (W - pad) / full.weekly.length; %>
+      <svg class="chart" viewBox="0 0 <%= W %> <%= H + 24 %>" role="img" aria-label="Gráfico de barras com entradas e saídas por semana">
+        <% for (let g = 0; g <= 4; g++) { const y = 8 + (H - 8) * g / 4; %>
+          <line x1="<%= pad %>" x2="<%= W %>" y1="<%= y %>" y2="<%= y %>" stroke="#e5eaee"/>
+          <text x="<%= pad - 6 %>" y="<%= y + 4 %>" text-anchor="end"><%= Math.round(maxW * (4 - g) / 4) %></text>
+        <% } %>
+        <% full.weekly.forEach((w, i) => { const x = pad + i * bw + bw * 0.18; const b = bw * 0.3; const hIn = (H - 8) * (w.entradas || 0) / maxW; const hOut = (H - 8) * (w.saidas || 0) / maxW; %>
+          <rect x="<%= x %>" y="<%= H - hIn %>" width="<%= b %>" height="<%= hIn %>" rx="3" fill="#2a74a6"><title>Semana de <%= w.label %>: <%= w.entradas || 0 %> entradas</title></rect>
+          <rect x="<%= x + b + 3 %>" y="<%= H - hOut %>" width="<%= b %>" height="<%= hOut %>" rx="3" fill="#b89a68"><title>Semana de <%= w.label %>: <%= w.saidas || 0 %> saídas</title></rect>
+          <text x="<%= x + b %>" y="<%= H + 18 %>" text-anchor="middle"><%= w.label %></text>
+        <% }) %>
+      </svg>
+      <div class="legend"><span class="in">Entradas (inclui estornos)</span><span class="out">Saídas</span></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-cat">
+      <div class="card-head"><h2 id="h-cat">Movimento por categoria</h2><span class="muted">últimos 30 dias</span></div>
+      <% if (!full.byCategory.length) { %>
+        <%- include('partials/empty', { heading: 'Sem movimentações no período', text: '' }) %>
+      <% } else { const maxC = Math.max(1, ...full.byCategory.map(c => Math.max(c.saidas, c.entradas))); %>
+      <div class="table-wrap"><table class="responsive">
+        <thead><tr><th>Categoria</th><th>Saídas</th><th>Entradas</th><th class="num">Valor das saídas</th></tr></thead>
+        <tbody>
+        <% for (const c of full.byCategory) { %>
+          <tr>
+            <td data-label="Categoria"><%= c.name %></td>
+            <td data-label="Saídas"><svg class="meter" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" fill="#eef1f4"/><rect width="<%= 100 * c.saidas / maxC %>" height="6" rx="3" fill="#b89a68"/></svg><span class="sub"><%= c.saidas %> lançamento(s)</span></td>
+            <td data-label="Entradas"><svg class="meter" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" fill="#eef1f4"/><rect width="<%= 100 * c.entradas / maxC %>" height="6" rx="3" fill="#2a74a6"/></svg><span class="sub"><%= c.entradas %> lançamento(s)</span></td>
+            <td class="num" data-label="Valor saídas"><%= fmt.fmtMoney(c.valor_saida || 0) %></td>
+          </tr>
+        <% } %>
+        </tbody>
+      </table></div>
+      <% } %>
+    </section>
+
+    <section class="card" aria-labelledby="h-mov">
+      <div class="card-head"><h2 id="h-mov">Últimas movimentações</h2><a href="/estoque/movimentacoes">Ver todas</a></div>
+      <div class="table-wrap"><table class="responsive">
+        <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th class="num">Qtd.</th><th>Referência</th></tr></thead>
+        <tbody>
+        <% for (const m of full.lastMovements) { %>
+          <tr>
+            <td data-label="Data"><%= fmt.fmtDateTime(m.created_at) %><span class="sub"><%= m.user_name || 'Sistema' %></span></td>
+            <td data-label="Tipo"><%- pill('movement', m.type) %></td>
+            <td data-label="Item"><a href="/estoque/<%= m.product_id %>"><%= m.name %></a><span class="sub mono"><%= m.sku %></span></td>
+            <td class="num <%= m.quantity > 0 ? 'pos' : m.quantity < 0 ? 'neg' : '' %>" data-label="Qtd."><%= m.quantity > 0 ? '+' : '' %><%= fmt.fmtQty(m.quantity) %> <%= m.unit_code %></td>
+            <td data-label="Referência"><% if (m.request_code) { %><a href="/solicitacoes/<%= m.request_id %>"><%= m.request_code %></a><% } else { %><%= m.document_ref || '—' %><% } %></td>
+          </tr>
+        <% } %>
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>Fila do almoxarifado</h2><a href="/solicitacoes?visao=fila">Abrir</a></div>
+      <% if (!full.queue.length) { %>
+        <%- include('partials/empty', { heading: 'Nenhuma solicitação pendente', ic: 'check' }) %>
+      <% } else { %>
+        <ul class="timeline">
+        <% for (const q of full.queue) { %>
+          <li><a href="/solicitacoes/<%= q.id %>"><strong><%= q.code %></strong></a> · <%= q.requester %> · <%= q.n %> item(ns) <%- pill('request', q.status) %>
+            <% if (q.needs_clarification) { %><span class="pill amber">Aguardando resposta</span><% } %>
+            <time><%= fmt.fmtDateTime(q.submitted_at) %></time></li>
+        <% } %>
+        </ul>
+      <% } %>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Reposição</h2><a href="/compras/alertas"><%= full.alertsOpen %> alerta(s) em aberto</a></div>
+      <% if (!full.lowList.length) { %>
+        <%- include('partials/empty', { heading: 'Estoque saudável', text: 'Nenhum item no mínimo.', ic: 'check' }) %>
+      <% } else { %>
+        <% for (const p of full.lowList) { const pct = Math.min(100, 100 * p.quantity / p.min_stock); %>
+          <div class="stack-item">
+            <a href="/estoque/<%= p.id %>"><%= p.name %></a>
+            <svg class="meter" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" fill="#eef1f4"/><rect width="<%= pct %>" height="6" rx="3" fill="<%= p.quantity <= 0 ? '#a8231b' : '#b89a68' %>"/></svg>
+            <small><%= fmt.fmtQty(p.quantity) %> de <%= fmt.fmtQty(p.min_stock) %> <%= p.unit_code %> (mínimo)</small>
+          </div>
+        <% } %>
+        <p class="muted"><%= full.poOpen %> pedido(s) de compra aguardando entrega.</p>
+      <% } %>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Minhas solicitações</h2><a href="/solicitacoes?visao=minhas">Ver</a></div>
+      <%- include('partials/my-recent', { mine }) %>
+    </section>
+  </div>
+</div>
+<% } else { %>
+<section class="grid grid-4" aria-label="Resumo">
+  <div class="card kpi accent"><div class="label">Em análise</div><div class="value"><%= mine.open %></div><div class="hint">enviadas ao almoxarifado</div></div>
+  <div class="card kpi"><div class="label">Prontas para retirada</div><div class="value"><%= mine.ready %></div><div class="hint">aceitas pelo almoxarifado</div></div>
+  <div class="card kpi <%= mine.clarify ? 'alert' : '' %>"><div class="label">Esclarecimentos</div><div class="value"><%= mine.clarify %></div><div class="hint">aguardando sua resposta</div></div>
+  <div class="card kpi"><div class="label">Rascunhos</div><div class="value"><%= mine.drafts %></div><div class="hint">ainda não enviados</div></div>
+</section>
+<section class="card mt">
+  <div class="card-head"><h2>Atividade recente</h2><a href="/solicitacoes">Todas as minhas solicitações</a></div>
+  <%- include('partials/my-recent', { mine }) %>
+</section>
+<% } %>
+<%- include('partials/bottom') %>

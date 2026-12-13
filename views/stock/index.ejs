@@ -1,0 +1,54 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Almoxarifado</div>
+    <h1>Estoque</h1>
+    <p>Cadastro de produtos, saldos, estoque mínimo e localização.</p>
+  </div>
+  <div class="actions">
+    <a class="btn secondary" href="/estoque/movimentacoes">Movimentações</a>
+    <% if (can('reports.view')) { %><a class="btn secondary" href="/relatorios?tipo=estoque&<%= new URLSearchParams(query).toString() %>"><%- icon('download') %>Exportar</a><% } %>
+    <% if (can('stock.manage')) { %><a class="btn" href="/estoque/novo"><%- icon('plus') %>Novo produto</a><% } %>
+  </div>
+</div>
+
+<form class="filters" method="get" action="/estoque" role="search">
+  <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Nome, SKU, descrição ou localização"></div>
+  <div class="field"><label for="categoria">Categoria</label><select id="categoria" name="categoria" data-autosubmit><option value="">Todas</option><% for (const c of categories) { %><option value="<%= c.id %>" <%= String(query.categoria) === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% } %></select></div>
+  <div class="field"><label for="situacao">Situação</label><select id="situacao" name="situacao" data-autosubmit>
+    <% for (const [k, l] of [['', 'Todas'], ['critico', 'No mínimo ou zerado'], ['baixo', 'Baixo estoque'], ['zerado', 'Indisponível'], ['ok', 'Normal']]) { %><option value="<%= k %>" <%= (query.situacao || '') === k ? 'selected' : '' %>><%= l %></option><% } %>
+  </select></div>
+  <div class="field"><label for="fornecedor">Fornecedor</label><select id="fornecedor" name="fornecedor" data-autosubmit><option value="">Todos</option><% for (const s of suppliers) { %><option value="<%= s.id %>" <%= String(query.fornecedor) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% } %></select></div>
+  <label class="check"><input type="checkbox" name="arquivados" value="1" <%= query.arquivados === '1' ? 'checked' : '' %> data-autosubmit> Arquivados</label>
+  <div class="btns"><button class="btn">Filtrar</button></div>
+</form>
+
+<% if (!list.rows.length) { %>
+  <div class="card"><%- include('../partials/empty', { heading: 'Nenhum produto encontrado', text: query.q || query.categoria || query.situacao ? 'Ajuste os filtros da busca.' : 'Cadastre o primeiro produto do almoxarifado.', href: can('stock.manage') ? '/estoque/novo' : '', linkText: 'Cadastrar produto', ic: 'stock' }) %></div>
+<% } else { %>
+<div class="table-wrap">
+  <table class="responsive">
+    <thead><tr>
+      <%- sortTh(list, 'codigo', 'SKU') %><%- sortTh(list, 'nome', 'Produto') %><%- sortTh(list, 'categoria', 'Categoria') %><%- sortTh(list, 'local', 'Local') %>
+      <%- sortTh(list, 'saldo', 'Saldo', 'num') %><%- sortTh(list, 'minimo', 'Mínimo', 'num') %><%- sortTh(list, 'cobertura', 'Situação') %>
+      <% if (can('stock.cost')) { %><th class="num">Custo unit.</th><% } %>
+    </tr></thead>
+    <tbody>
+    <% for (const p of list.rows) { %>
+      <tr>
+        <td data-label="SKU" class="mono"><%= p.sku %></td>
+        <td data-label="Produto"><a href="/estoque/<%= p.id %>"><strong><%= p.name %></strong></a><span class="sub"><%= p.supplier_name || 'Sem fornecedor' %></span></td>
+        <td data-label="Categoria"><%= p.category_name %></td>
+        <td data-label="Local"><%= p.location || '—' %></td>
+        <td class="num" data-label="Saldo"><strong><%= fmt.fmtQty(p.quantity) %></strong> <%= p.unit_code %></td>
+        <td class="num" data-label="Mínimo"><%= p.min_stock > 0 ? fmt.fmtQty(p.min_stock) : '—' %></td>
+        <td data-label="Situação"><% if (p.archived) { %><span class="pill gray">Arquivado</span><% } else { %><%- stockPill(p) %><% if (p.alert_status) { %> <%- pill('alert', p.alert_status) %><% } %><% } %></td>
+        <% if (can('stock.cost')) { %><td class="num" data-label="Custo unit."><%= fmt.fmtMoney(p.cost_cents) %></td><% } %>
+      </tr>
+    <% } %>
+    </tbody>
+  </table>
+</div>
+<%- include('../partials/pager') %>
+<% } %>
+<%- include('../partials/bottom') %>

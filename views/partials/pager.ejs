@@ -1,0 +1,17 @@
+<% if (list.total > 0) { %>
+<div class="pager">
+  <span><%= list.total %> registro<%= list.total === 1 ? '' : 's' %> · página <%= list.page %> de <%= list.pages %></span>
+  <% if (list.pages > 1) { %>
+  <nav aria-label="Paginação">
+    <% if (list.page > 1) { %><a href="<%= urlWith({ page: list.page - 1 }) %>" aria-label="Página anterior">‹</a><% } %>
+    <% const from = Math.max(1, list.page - 2), to = Math.min(list.pages, list.page + 2); %>
+    <% if (from > 1) { %><a href="<%= urlWith({ page: 1 }) %>">1</a><% if (from > 2) { %><span>…</span><% } %><% } %>
+    <% for (let i = from; i <= to; i++) { %>
+      <% if (i === list.page) { %><span class="cur" aria-current="page"><%= i %></span><% } else { %><a href="<%= urlWith({ page: i }) %>"><%= i %></a><% } %>
+    <% } %>
+    <% if (to < list.pages) { %><% if (to < list.pages - 1) { %><span>…</span><% } %><a href="<%= urlWith({ page: list.pages }) %>"><%= list.pages %></a><% } %>
+    <% if (list.page < list.pages) { %><a href="<%= urlWith({ page: list.page + 1 }) %>" aria-label="Próxima página">›</a><% } %>
+  </nav>
+  <% } %>
+</div>
+<% } %>

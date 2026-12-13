@@ -1,0 +1,11 @@
+<% if (!mine.recent.length) { %>
+  <%- include('empty', { heading: 'Você ainda não fez solicitações', text: 'Encontre o material na lojinha e envie seu pedido ao almoxarifado.', href: '/lojinha', linkText: 'Ir para a lojinha' }) %>
+<% } else { %>
+  <ul class="timeline">
+  <% for (const r of mine.recent) { %>
+    <li><a href="/solicitacoes/<%= r.id %>"><strong><%= r.code %></strong></a> · <%= r.n %> item(ns) <%- pill('request', r.status) %>
+      <% if (r.needs_clarification && r.status === 'em_analise') { %><span class="pill amber">Responder</span><% } %>
+      <time>Atualizada em <%= fmt.fmtDateTime(r.updated_at) %></time></li>
+  <% } %>
+  </ul>
+<% } %>

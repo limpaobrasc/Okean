@@ -1,0 +1,14 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div><div class="eyebrow"><a href="/compras/pedidos">Pedidos de compra</a></div><h1>Novo pedido de compra</h1>
+  <p>Para itens com alerta aberto, prefira registrar o pedido pela página do alerta — assim o alerta acompanha o andamento.</p></div></div>
+<form method="post" action="/compras/pedidos" class="card" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="field"><label for="product_id" class="req">Produto</label>
+    <select id="product_id" name="product_id" required><option value="">Selecione…</option>
+      <% const sel = String((old && old.product_id) || productId || ''); %>
+      <% for (const p of products) { %><option value="<%= p.id %>" <%= sel === String(p.id) ? 'selected' : '' %>><%= p.sku %> — <%= p.name %> (<%= p.unit_code %>)</option><% } %>
+    </select></div>
+  <div class="mt"><%- include('po_fields', { po: { supplier_id: (products.find(p => String(p.id) === sel) || {}).supplier_id } }) %></div>
+  <div class="form-actions"><a class="btn ghost" href="/compras/pedidos">Cancelar</a><button class="btn"><%- icon('check') %>Registrar pedido</button></div>
+</form>
+<%- include('../partials/bottom') %>

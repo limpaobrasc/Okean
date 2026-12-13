@@ -1,0 +1,151 @@
+'use strict';
+/** Relatórios com filtros e exportação CSV (separador ;, compatível com Excel BR) e XLSX. */
+const express = require('express');
+const ExcelJS = require('exceljs');
+const { requirePerm, wrap } = require('../web/middleware');
+const { paginate } = require('../web/list');
+const { productFilters, movementFilters, MOV_FROM, MOV_SELECT } = require('./stock');
+const { REQUEST_STATUS, ALERT_STATUS, MOVEMENT_TYPES } = require('../constants');
+const { fmtDateTime, fmtQty, dayStartIso } = require('../util');
+
+const money = (c) => (c === null || c === undefined ? null : Math.round(c) / 100);
+
+function buildReport(db, tipo, q) {
+  if (tipo === 'movimentacoes') {
+    // "tipo" na URL é o tipo de relatório; o tipo de movimentação chega como "mtipo".
+    const { where, params } = movementFilters({ ...q, tipo: q.mtipo });
+    return {
+      title: 'Movimentações de estoque',
+      select: MOV_SELECT, from: MOV_FROM, where, params, sorts: { data: 'm.created_at' }, defaultSort: 'data', defaultDir: 'desc',
+      columns: [
+        ['Data/hora', (r) => fmtDateTime(r.created_at)], ['Tipo', (r) => MOVEMENT_TYPES[r.type]], ['SKU', 'sku'], ['Produto', 'name'],
+        ['Categoria', 'category_name'], ['Quantidade', (r) => r.quantity, 'num'], ['Unidade', 'unit_code'], ['Saldo após', (r) => r.balance_after, 'num'],
+        ['Motivo', 'reason'], ['Usuário', 'user_name'], ['Solicitação', 'request_code'], ['Pedido de compra', 'po_reference'],
+        ['Fornecedor', 'supplier_name'], ['Documento', 'document_ref'], ['De', 'from_location'], ['Para', 'to_location'],
+      ],
+    };
+  }
+  if (tipo === 'solicitacoes') {
+    const where = ["r.status <> 'rascunho'"];
+    const params = [];
+    if (q.status && REQUEST_STATUS[q.status]) { where.push('r.status=?'); params.push(q.status); }
+    if (q.q) { const like = `%${q.q.trim()}%`; where.push('(r.code LIKE ? OR u.name LIKE ? OR r.project LIKE ? OR p.name LIKE ? OR p.sku LIKE ?)'); params.push(like, like, like, like, like); }
+    if (q.centro) { where.push('r.cost_center_id=?'); params.push(Number(q.centro)); }
+    if (dayStartIso(q.de)) { where.push('r.submitted_at >= ?'); params.push(dayStartIso(q.de)); }
+    if (dayStartIso(q.ate)) { where.push('r.submitted_at < ?'); params.push(dayStartIso(q.ate, 1)); }
+    return {
+      title: 'Solicitações (um item por linha)',
+      select: `r.code, r.status, r.project, r.submitted_at, r.updated_at, u.name requester, u.department, cc.code cc_code, cc.name cc_name,
+               p.sku, p.name, un.code unit_code, ri.qty_requested, ri.qty_approved, rv.name reviewer`,
+      from: `request_items ri JOIN requests r ON r.id=ri.request_id JOIN users u ON u.id=r.requester_id JOIN products p ON p.id=ri.product_id
+             JOIN units un ON un.id=p.unit_id LEFT JOIN cost_centers cc ON cc.id=r.cost_center_id LEFT JOIN users rv ON rv.id=r.reviewer_id`,
+      where, params, sorts: { data: 'r.submitted_at' }, defaultSort: 'data', defaultDir: 'desc',
+      columns: [
+        ['Solicitação', 'code'], ['Status', (r) => REQUEST_STATUS[r.status]], ['Enviada em', (r) => fmtDateTime(r.submitted_at)],
+        ['Última atualização', (r) => fmtDateTime(r.updated_at)], ['Solicitante', 'requester'], ['Setor', 'department'],
+        ['Centro de custo', (r) => (r.cc_code ? `${r.cc_code} — ${r.cc_name}` : '')], ['Projeto', 'project'], ['SKU', 'sku'], ['Produto', 'name'],
+        ['Unidade', 'unit_code'], ['Qtd. solicitada', (r) => r.qty_requested, 'num'], ['Qtd. aprovada', (r) => r.qty_approved, 'num'], ['Responsável', 'reviewer'],
+      ],
+    };
+  }
+  if (tipo === 'reposicao') {
+    const where = [];
+    const params = [];
+    const st = q.status || 'abertos';
+    if (st === 'abertos') where.push("a.status IN ('aberto','em_cotacao','pedido_realizado')");
+    else if (ALERT_STATUS[st]) { where.push('a.status=?'); params.push(st); }
+    if (q.categoria) { where.push('p.category_id=?'); params.push(Number(q.categoria)); }
+    return {
+      title: 'Itens para reposição',
+      select: `a.*, p.sku, p.name, p.quantity current_qty, p.cost_cents, p.lead_time_days, un.code unit_code, c.name category_name, s.name supplier_name, s.email supplier_email,
+               (SELECT reference FROM purchase_orders WHERE alert_id=a.id AND status<>'cancelado' ORDER BY id DESC LIMIT 1) po_ref`,
+      from: 'replenishment_alerts a JOIN products p ON p.id=a.product_id JOIN units un ON un.id=p.unit_id JOIN categories c ON c.id=p.category_id LEFT JOIN suppliers s ON s.id=a.supplier_id',
+      where, params, sorts: { data: 'a.created_at' }, defaultSort: 'data', defaultDir: 'desc', fixedQuery: { status: st },
+      columns: [
+        ['Alerta', 'id', 'num'], ['Aberto em', (r) => fmtDateTime(r.created_at)], ['Status', (r) => ALERT_STATUS[r.status]], ['SKU', 'sku'], ['Produto', 'name'],
+        ['Categoria', 'category_name'], ['Saldo atual', (r) => r.current_qty, 'num'], ['Estoque mínimo', (r) => r.min_stock, 'num'],
+        ['Qtd. sugerida', (r) => r.suggested_qty, 'num'], ['Unidade', 'unit_code'], ['Custo unit. (R$)', (r) => money(r.cost_cents), 'money'],
+        ['Custo estimado (R$)', (r) => (r.cost_cents == null ? null : money(r.cost_cents * r.suggested_qty)), 'money'],
+        ['Fornecedor', 'supplier_name'], ['E-mail fornecedor', 'supplier_email'], ['Prazo (dias)', 'lead_time_days', 'num'], ['Pedido de compra', 'po_ref'],
+      ],
+    };
+  }
+  // estoque (padrão)
+  const { where, params } = productFilters(q);
+  return {
+    title: 'Posição de estoque',
+    select: 'p.*, c.name category_name, un.code unit_code, s.name supplier_name',
+    from: 'products p JOIN categories c ON c.id=p.category_id JOIN units un ON un.id=p.unit_id LEFT JOIN suppliers s ON s.id=p.supplier_id',
+    where, params, sorts: { nome: 'p.name' }, defaultSort: 'nome',
+    columns: [
+      ['SKU', 'sku'], ['Produto', 'name'], ['Categoria', 'category_name'], ['Unidade', 'unit_code'], ['Localização', 'location'],
+      ['Saldo', (r) => r.quantity, 'num'], ['Estoque mínimo', (r) => r.min_stock, 'num'],
+      ['Situação', (r) => (r.quantity <= 0 ? 'Indisponível' : r.min_stock > 0 && r.quantity <= r.min_stock ? 'Baixo estoque' : 'Normal')],
+      ['Custo unit. (R$)', (r) => money(r.cost_cents), 'money'], ['Valor em estoque (R$)', (r) => (r.cost_cents == null ? null : money(r.cost_cents * r.quantity)), 'money'],
+      ['Fornecedor', 'supplier_name'], ['Prazo de reposição (dias)', 'lead_time_days', 'num'],
+    ],
+  };
+}
+
+const cell = (col, row) => (typeof col[1] === 'function' ? col[1](row) : row[col[1]]);
+
+function csvEscape(v, kind) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'number') return (kind === 'money' ? v.toFixed(2) : String(v)).replace('.', ',');
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // evita injeção de fórmulas ao abrir no Excel
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+module.exports = function reportRoutes(svc) {
+  const r = express.Router();
+  const db = svc.db;
+  r.use('/relatorios', requirePerm('reports.view'));
+  const TIPOS = { estoque: 'Estoque', movimentacoes: 'Movimentações', solicitacoes: 'Solicitações', reposicao: 'Reposição' };
+
+  r.get('/relatorios', wrap((req, res) => {
+    const tipo = TIPOS[req.query.tipo] ? req.query.tipo : 'estoque';
+    const rep = buildReport(db, tipo, req.query);
+    const list = paginate(db, { ...rep, query: { ...req.query, ...(rep.fixedQuery || {}) }, pageSize: 25 });
+    res.render('reports/index', {
+      title: 'Relatórios', tipo, TIPOS, rep, list, cell,
+      categories: db.prepare('SELECT id, name FROM categories ORDER BY name').all(),
+      costCenters: db.prepare('SELECT id, code, name FROM cost_centers ORDER BY code').all(),
+      suppliers: db.prepare('SELECT id, name FROM suppliers ORDER BY name').all(),
+    });
+  }));
+
+  r.get('/relatorios/exportar', wrap(async (req, res) => {
+    const tipo = TIPOS[req.query.tipo] ? req.query.tipo : 'estoque';
+    const formato = req.query.formato === 'xlsx' ? 'xlsx' : 'csv';
+    const rep = buildReport(db, tipo, req.query);
+    const whereSql = rep.where.length ? `WHERE ${rep.where.join(' AND ')}` : '';
+    const rows = db.prepare(`SELECT ${rep.select} FROM ${rep.from} ${whereSql} ORDER BY ${rep.sorts[rep.defaultSort]} ${rep.defaultDir === 'desc' ? 'DESC' : 'ASC'} LIMIT 50000`).all(...rep.params);
+    const stamp = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    const filename = `okean-${tipo}-${stamp}.${formato}`;
+    svc.core.audit(req.user.id, 'relatorio.exportado', 'report', null, { tipo, formato, linhas: rows.length, filtros: req.query });
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    if (formato === 'csv') {
+      res.type('text/csv; charset=utf-8');
+      const lines = [rep.columns.map((c) => csvEscape(c[0])).join(';')];
+      for (const row of rows) lines.push(rep.columns.map((c) => csvEscape(cell(c, row), c[2])).join(';'));
+      return res.send('﻿' + lines.join('\r\n'));
+    }
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'OKEAN Suprimentos';
+    const ws = wb.addWorksheet(TIPOS[tipo]);
+    ws.columns = rep.columns.map((c) => ({ header: c[0], key: c[0], width: Math.max(12, c[0].length + 4),
+      style: c[2] === 'money' ? { numFmt: '"R$" #,##0.00' } : c[2] === 'num' ? { numFmt: '#,##0.###' } : {} }));
+    for (const row of rows) ws.addRow(Object.fromEntries(rep.columns.map((c) => [c[0], cell(c, row) ?? null])));
+    ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B2236' } };
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: rep.columns.length } };
+    res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    await wb.xlsx.write(res);
+    res.end();
+  }));
+
+  return r;
+};
+module.exports.fmtQty = fmtQty;

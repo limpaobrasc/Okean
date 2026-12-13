@@ -1,0 +1,33 @@
+<% if (!rows.length) { %>
+  <div class="card"><%- include('../partials/empty', { heading: 'Nenhuma movimentação encontrada', text: '' }) %></div>
+<% } else { %>
+<div class="table-wrap">
+  <table class="responsive">
+    <thead><tr>
+      <% if (typeof list !== 'undefined' && showProduct) { %><%- sortTh(list, 'data', 'Data/hora') %><% } else { %><th>Data/hora</th><% } %>
+      <th>Tipo</th><% if (showProduct) { %><th>Produto</th><% } %><th class="num">Quantidade</th><th class="num">Saldo após</th><th>Motivo / referência</th><th>Usuário</th>
+    </tr></thead>
+    <tbody>
+    <% for (const m of rows) { %>
+      <tr>
+        <td data-label="Data"><%= fmt.fmtDateTime(m.created_at) %></td>
+        <td data-label="Tipo"><%- pill('movement', m.type) %></td>
+        <% if (showProduct) { %><td data-label="Produto"><a href="/estoque/<%= m.product_id %>"><%= m.name %></a><span class="sub mono"><%= m.sku %></span></td><% } %>
+        <td class="num <%= m.quantity > 0 ? 'pos' : m.quantity < 0 ? 'neg' : '' %>" data-label="Quantidade"><%= m.type === 'transferencia' ? '—' : (m.quantity > 0 ? '+' : '') + fmt.fmtQty(m.quantity) + ' ' + m.unit_code %></td>
+        <td class="num" data-label="Saldo após"><%= fmt.fmtQty(m.balance_after) %></td>
+        <td data-label="Motivo"><%= m.reason || '—' %>
+          <span class="sub">
+            <% if (m.request_code) { %>Solicitação <a href="/solicitacoes/<%= m.request_id %>"><%= m.request_code %></a> <% } %>
+            <% if (m.po_reference) { %>Pedido de compra <a href="/compras/pedidos/<%= m.purchase_order_id %>"><%= m.po_reference %></a> <% } %>
+            <% if (m.supplier_name) { %>· <%= m.supplier_name %> <% } %>
+            <% if (m.document_ref && m.document_ref !== m.po_reference) { %>· Doc. <%= m.document_ref %> <% } %>
+            <% if (m.type === 'transferencia') { %><%= m.from_location || '—' %> → <%= m.to_location || '—' %><% } %>
+          </span>
+        </td>
+        <td data-label="Usuário"><%= m.user_name || 'Sistema' %></td>
+      </tr>
+    <% } %>
+    </tbody>
+  </table>
+</div>
+<% } %>

@@ -1,0 +1,43 @@
+<%- include('../partials/top') %>
+<% const v = old || product || {}; const isNew = !product;
+   const costVal = old ? old.cost : (product && product.cost_cents !== null ? (product.cost_cents / 100).toFixed(2).replace('.', ',') : '');
+   const f = (name, label, opts = {}) => ({ name, label, ...opts }); %>
+<div class="page-head">
+  <div><div class="eyebrow">Estoque</div><h1><%= isNew ? 'Novo produto' : `Editar ${product.sku}` %></h1>
+  <p><%= isNew ? 'O saldo inicial gera uma movimentação de entrada.' : 'O saldo só muda por movimentações (entrada, saída, ajuste) — não por edição.' %></p></div>
+</div>
+<form method="post" action="<%= isNew ? '/estoque/novo' : `/estoque/${product.id}/editar` %>" class="card" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="form-grid">
+    <div class="field <%= errors.name ? 'has-error' : '' %> full"><label for="name" class="req">Nome</label><input id="name" name="name" type="text" maxlength="120" required value="<%= v.name || '' %>"><% if (errors.name) { %><span class="err"><%= errors.name %></span><% } %></div>
+    <div class="field <%= errors.sku ? 'has-error' : '' %>"><label for="sku" class="req">Código / SKU</label><input id="sku" name="sku" type="text" maxlength="40" required value="<%= v.sku || '' %>" class="mono"><span class="help">Letras, números e - _ . /</span><% if (errors.sku) { %><span class="err"><%= errors.sku %></span><% } %></div>
+    <div class="field <%= errors.category_id ? 'has-error' : '' %>"><label for="category_id" class="req">Categoria</label>
+      <select id="category_id" name="category_id" required><option value="">Selecione…</option>
+        <% for (const c of categories) { if (!c.active && String(v.category_id) !== String(c.id)) continue; %><option value="<%= c.id %>" <%= String(v.category_id) === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% } %>
+      </select><% if (errors.category_id) { %><span class="err"><%= errors.category_id %></span><% } %></div>
+    <div class="field <%= errors.unit_id ? 'has-error' : '' %>"><label for="unit_id" class="req">Unidade de medida</label>
+      <select id="unit_id" name="unit_id" required><option value="">Selecione…</option>
+        <% for (const u of units) { %><option value="<%= u.id %>" <%= String(v.unit_id) === String(u.id) ? 'selected' : '' %>><%= u.name %> (<%= u.code %>)</option><% } %>
+      </select><% if (errors.unit_id) { %><span class="err"><%= errors.unit_id %></span><% } %></div>
+    <div class="field"><label for="location">Localização no estoque</label><input id="location" name="location" type="text" maxlength="60" value="<%= v.location || '' %>" placeholder="Ex.: A-01-02 (rua-prateleira-nível)"></div>
+    <div class="field <%= errors.supplier_id ? 'has-error' : '' %>"><label for="supplier_id">Fornecedor</label>
+      <select id="supplier_id" name="supplier_id"><option value="">Nenhum</option>
+        <% for (const s of suppliers) { if (!s.active && String(v.supplier_id) !== String(s.id)) continue; %><option value="<%= s.id %>" <%= String(v.supplier_id) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% } %>
+      </select></div>
+    <div class="field <%= errors.cost ? 'has-error' : '' %>"><label for="cost">Custo unitário (R$, opcional)</label><input id="cost" name="cost" type="text" inputmode="decimal" value="<%= costVal %>" placeholder="0,00"><% if (errors.cost) { %><span class="err"><%= errors.cost %></span><% } %></div>
+    <% if (isNew) { %>
+    <div class="field <%= errors.initial_qty ? 'has-error' : '' %>"><label for="initial_qty">Saldo inicial</label><input id="initial_qty" name="initial_qty" type="text" inputmode="decimal" value="<%= v.initial_qty || '0' %>"><% if (errors.initial_qty) { %><span class="err"><%= errors.initial_qty %></span><% } %></div>
+    <% } else { %>
+    <div class="field"><span class="label-text">Saldo atual</span><p><strong><%= fmt.fmtQty(product.quantity) %> <%= product.unit_code %></strong> — use “Movimentar” na página do produto.</p></div>
+    <% } %>
+    <div class="field <%= errors.min_stock ? 'has-error' : '' %>"><label for="min_stock">Estoque mínimo</label><input id="min_stock" name="min_stock" type="text" inputmode="decimal" value="<%= v.min_stock ?? '0' %>"><span class="help">Ao atingir este valor, é criado um alerta de reposição. Use 0 para não controlar.</span><% if (errors.min_stock) { %><span class="err"><%= errors.min_stock %></span><% } %></div>
+    <div class="field <%= errors.reorder_qty ? 'has-error' : '' %>"><label for="reorder_qty">Lote de compra (opcional)</label><input id="reorder_qty" name="reorder_qty" type="text" inputmode="decimal" value="<%= v.reorder_qty ?? '' %>"><span class="help">Quantidade sugerida nos alertas. Vazio: calculada pelo fator definido em Configurações.</span><% if (errors.reorder_qty) { %><span class="err"><%= errors.reorder_qty %></span><% } %></div>
+    <div class="field <%= errors.lead_time_days ? 'has-error' : '' %>"><label for="lead_time_days">Prazo de reposição (dias)</label><input id="lead_time_days" name="lead_time_days" type="number" min="0" step="1" value="<%= v.lead_time_days ?? '' %>"><% if (errors.lead_time_days) { %><span class="err"><%= errors.lead_time_days %></span><% } %></div>
+    <div class="field full"><label for="description">Descrição</label><textarea id="description" name="description" maxlength="2000"><%= v.description || '' %></textarea></div>
+  </div>
+  <div class="form-actions">
+    <a class="btn ghost" href="<%= isNew ? '/estoque' : `/estoque/${product.id}` %>">Cancelar</a>
+    <button class="btn"><%- icon('check') %><%= isNew ? 'Cadastrar produto' : 'Salvar alterações' %></button>
+  </div>
+</form>
+<%- include('../partials/bottom') %>

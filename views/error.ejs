@@ -1,0 +1,15 @@
+<% if (user) { %>
+<%- include('partials/top') %>
+<div class="card empty">
+  <%- icon(status === 404 ? 'search' : 'alert') %>
+  <h3><%= title %></h3>
+  <p><%= message %></p>
+  <p><a class="btn secondary" href="/">Voltar ao painel</a></p>
+</div>
+<%- include('partials/bottom') %>
+<% } else { %>
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title %></title><link rel="stylesheet" href="/static/css/app.css"></head>
+<body><main class="content"><div class="card empty"><h3><%= title %></h3><p><%= message %></p><p><a class="btn secondary" href="/entrar">Ir para o login</a></p></div></main></body></html>
+<% } %>

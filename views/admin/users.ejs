@@ -1,0 +1,24 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div><div class="eyebrow">Administração</div><h1>Usuários</h1></div><div class="actions"><a class="btn" href="/admin/usuarios/novo"><%- icon('plus') %>Novo usuário</a></div></div>
+<%- include('nav') %>
+<form class="filters" method="get" action="/admin/usuarios" role="search">
+  <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Nome, e-mail ou setor"></div>
+  <div class="field"><label for="perfil">Perfil</label><select id="perfil" name="perfil" data-autosubmit><option value="">Todos</option><% for (const [k, l] of Object.entries(ROLES)) { %><option value="<%= k %>" <%= query.perfil === k ? 'selected' : '' %>><%= l %></option><% } %></select></div>
+  <label class="check"><input type="checkbox" name="ativos" value="0" <%= query.ativos === '0' ? 'checked' : '' %> data-autosubmit> Incluir inativos</label>
+  <div class="btns"><button class="btn">Filtrar</button></div>
+</form>
+<% if (!list.rows.length) { %><div class="card"><%- include('../partials/empty', { heading: 'Nenhum usuário encontrado', ic: 'user' }) %></div><% } else { %>
+<div class="table-wrap"><table class="responsive">
+  <thead><tr><%- sortTh(list, 'nome', 'Nome') %><%- sortTh(list, 'email', 'E-mail') %><%- sortTh(list, 'perfil', 'Perfil') %><th>Setor</th><%- sortTh(list, 'acesso', 'Último acesso') %><th>Situação</th></tr></thead>
+  <tbody>
+  <% for (const u of list.rows) { %>
+    <tr><td data-label="Nome"><a href="/admin/usuarios/<%= u.id %>"><strong><%= u.name %></strong></a><% if (u.is_demo) { %> <span class="pill sand">Demo</span><% } %></td>
+      <td data-label="E-mail" class="mono"><%= u.email %></td><td data-label="Perfil"><%= ROLES[u.role] %></td><td data-label="Setor"><%= u.department || '—' %></td>
+      <td data-label="Último acesso"><%= u.last_login_at ? fmt.fmtDateTime(u.last_login_at) : 'nunca' %></td>
+      <td data-label="Situação"><%- u.active ? '<span class="pill green">Ativo</span>' : '<span class="pill gray">Inativo</span>' %></td></tr>
+  <% } %>
+  </tbody>
+</table></div>
+<%- include('../partials/pager') %>
+<% } %>
+<%- include('../partials/bottom') %>

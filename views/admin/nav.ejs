@@ -1,0 +1,5 @@
+<nav class="tabs" aria-label="Administração">
+  <% for (const [href, label] of [['/admin', 'Visão geral'], ['/admin/usuarios', 'Usuários'], ['/admin/cadastros/categorias', 'Categorias'], ['/admin/cadastros/unidades', 'Unidades'], ['/admin/cadastros/fornecedores', 'Fornecedores'], ['/admin/cadastros/centros-de-custo', 'Centros de custo'], ['/admin/configuracoes', 'Configurações'], ['/admin/auditoria', 'Auditoria']]) { %>
+    <a href="<%= href %>" <%- (href === '/admin' ? path === '/admin' : path.startsWith(href)) ? 'aria-current="page"' : '' %>><%= label %></a>
+  <% } %>
+</nav>

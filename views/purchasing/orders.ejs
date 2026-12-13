@@ -1,0 +1,33 @@
+<%- include('../partials/top') %>
+<%- include('nav') %>
+<form class="filters" method="get" action="/compras/pedidos" role="search">
+  <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Referência, produto ou SKU"></div>
+  <div class="field"><label for="status">Status</label><select id="status" name="status" data-autosubmit>
+    <option value="pendentes" <%= st === 'pendentes' ? 'selected' : '' %>>Aguardando entrega</option>
+    <% for (const [k, l] of Object.entries(PO_STATUS)) { if (k === 'aberto') continue; %><option value="<%= k %>" <%= st === k ? 'selected' : '' %>><%= l %></option><% } %>
+    <option value="todos" <%= st === 'todos' ? 'selected' : '' %>>Todos</option>
+  </select></div>
+  <div class="btns"><button class="btn">Filtrar</button></div>
+</form>
+<% if (!list.rows.length) { %>
+  <div class="card"><%- include('../partials/empty', { heading: 'Nenhum pedido de compra encontrado', text: 'Registre pedidos a partir de um alerta de reposição ou pelo botão “Novo pedido de compra”.', ic: 'purchasing' }) %></div>
+<% } else { %>
+<div class="table-wrap"><table class="responsive">
+  <thead><tr><%- sortTh(list, 'referencia', 'Referência') %><%- sortTh(list, 'produto', 'Produto') %><th>Fornecedor</th><th class="num">Pedido</th><th class="num">Recebido</th><%- sortTh(list, 'previsao', 'Previsão') %><th>Status</th></tr></thead>
+  <tbody>
+  <% for (const po of list.rows) { %>
+    <tr>
+      <td data-label="Referência"><a href="/compras/pedidos/<%= po.id %>"><strong><%= po.reference %></strong></a><span class="sub"><%= fmt.fmtDate(po.created_at) %></span></td>
+      <td data-label="Produto"><%= po.product_name %><span class="sub mono"><%= po.sku %></span></td>
+      <td data-label="Fornecedor"><%= po.supplier_name || '—' %></td>
+      <td class="num" data-label="Pedido"><%= fmt.fmtQty(po.qty_ordered) %> <%= po.unit_code %></td>
+      <td class="num" data-label="Recebido"><%= fmt.fmtQty(po.qty_received) %></td>
+      <td data-label="Previsão"><%= po.expected_date ? po.expected_date.split('-').reverse().join('/') : '—' %></td>
+      <td data-label="Status"><%- pill('po', po.status) %></td>
+    </tr>
+  <% } %>
+  </tbody>
+</table></div>
+<%- include('../partials/pager') %>
+<% } %>
+<%- include('../partials/bottom') %>

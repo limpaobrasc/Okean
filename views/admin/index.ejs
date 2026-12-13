@@ -1,0 +1,38 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div><div class="eyebrow">Sistema</div><h1>Administração</h1><p>Usuários, permissões, cadastros auxiliares, configurações e auditoria.</p></div></div>
+<%- include('nav') %>
+<% if (stats.demo) { %>
+  <div class="flash warning"><%- icon('alert') %><div>Há <strong><%= stats.demo %></strong> usuário(s) de demonstração ativos. Antes de usar em produção, crie os usuários reais e desative os de demonstração (ou recrie o banco sem dados de demonstração).</div></div>
+<% } %>
+<div class="grid grid-2">
+  <section class="card">
+    <h2>Usuários ativos por perfil</h2>
+    <dl class="dl">
+      <% for (const [k, l] of Object.entries(ROLES)) { const s = stats.users.find(x => x.role === k); %><dt><%= l %></dt><dd><%= s ? s.c : 0 %></dd><% } %>
+    </dl>
+    <div class="form-actions"><a class="btn secondary" href="/admin/usuarios">Gerenciar usuários</a><a class="btn" href="/admin/usuarios/novo"><%- icon('plus') %>Novo usuário</a></div>
+  </section>
+  <section class="card">
+    <h2>Status das integrações</h2>
+    <dl class="dl">
+      <dt>Banco de dados</dt><dd><span class="pill green">SQLite local ativo</span></dd>
+      <dt>Notificações internas</dt><dd><span class="pill green">Ativas</span></dd>
+      <dt>E-mail (SMTP)</dt><dd><%- smtp ? '<span class="pill green">Configurado</span>' : '<span class="pill gray">Não configurado</span>' %></dd>
+      <dt>Sistema de compras/ERP</dt><dd><span class="pill gray">Sem integração</span></dd>
+    </dl>
+    <p class="muted mt">Sem SMTP, nenhum e-mail é enviado ou simulado. Veja o README para configurar.</p>
+  </section>
+</div>
+<section class="card mt">
+  <h2>Matriz de permissões</h2>
+  <div class="table-wrap"><table class="responsive">
+    <thead><tr><th>Permissão</th><% for (const l of Object.values(ROLES)) { %><th><%= l %></th><% } %></tr></thead>
+    <tbody>
+    <% const names = { 'dashboard.view': 'Ver painel', 'shop.use': 'Usar a lojinha e criar pedidos', 'requests.own': 'Acompanhar os próprios pedidos', 'requests.manage': 'Analisar, aceitar e recusar pedidos', 'stock.view': 'Consultar estoque e movimentações', 'stock.manage': 'Cadastrar produtos e movimentar estoque', 'stock.cost': 'Ver custos', 'purchasing.view': 'Ver alertas e pedidos de compra', 'purchasing.manage': 'Registrar e alterar pedidos de compra', 'purchasing.receive': 'Registrar recebimento de mercadorias', 'reports.view': 'Relatórios e exportação', 'admin.manage': 'Administração do sistema' }; %>
+    <% for (const [perm, roles] of Object.entries(PERMISSIONS)) { %>
+      <tr><td data-label="Permissão"><%= names[perm] || perm %></td><% for (const [k, l] of Object.entries(ROLES)) { %><td data-label="<%= l %>"><%- roles.includes(k) ? '<span class="pill green">Sim</span>' : '<span class="muted">—</span>' %></td><% } %></tr>
+    <% } %>
+    </tbody>
+  </table></div>
+</section>
+<%- include('../partials/bottom') %>

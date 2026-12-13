@@ -1,0 +1,63 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><%= manager ? 'Almoxarifado' : 'Acompanhamento' %></div>
+    <h1><%= manager ? 'Solicitações' : 'Minhas solicitações' %></h1>
+    <p><%= manager ? 'Analise, aceite ou recuse pedidos e registre a retirada dos materiais.' : 'Acompanhe o status e as observações do almoxarifado.' %></p>
+  </div>
+  <div class="actions"><a class="btn sand" href="/lojinha"><%- icon('plus') %>Nova solicitação</a></div>
+</div>
+
+<% if (manager) { %>
+<nav class="tabs" aria-label="Visões">
+  <% for (const [k, l, n] of [['fila', 'Aguardando análise', counts.fila], ['retirada', 'Aceitas, não retiradas', counts.retirada], ['todas', 'Todas', null], ['minhas', 'Minhas', null]]) { %>
+    <a href="/solicitacoes?visao=<%= k %>" <%- view === k ? 'aria-current="page"' : '' %>><%= l %><% if (n !== null) { %><span class="n"><%= n %></span><% } %></a>
+  <% } %>
+</nav>
+<% } %>
+
+<form class="filters" method="get" action="/solicitacoes" role="search">
+  <% if (manager) { %><input type="hidden" name="visao" value="<%= view %>"><% } %>
+  <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Código, projeto<%= manager ? ', solicitante' : '' %> ou item"></div>
+  <div class="field"><label for="status">Status</label>
+    <select id="status" name="status" data-autosubmit>
+      <option value="">Todos</option>
+      <% for (const [k, l] of Object.entries(REQUEST_STATUS)) { %><option value="<%= k %>" <%= query.status === k ? 'selected' : '' %>><%= l %></option><% } %>
+    </select>
+  </div>
+  <div class="field"><label for="de">De</label><input id="de" type="date" name="de" value="<%= query.de || '' %>"></div>
+  <div class="field"><label for="ate">Até</label><input id="ate" type="date" name="ate" value="<%= query.ate || '' %>"></div>
+  <div class="btns"><button class="btn">Filtrar</button></div>
+</form>
+
+<% if (!list.rows.length) { %>
+  <div class="card"><%- include('../partials/empty', { heading: view === 'fila' ? 'Nenhuma solicitação aguardando análise' : 'Nenhuma solicitação encontrada', text: view === 'fila' ? 'Quando um funcionário enviar um pedido, ele aparecerá aqui e você receberá uma notificação.' : '', ic: view === 'fila' ? 'check' : 'inbox' }) %></div>
+<% } else { %>
+<div class="table-wrap">
+  <table class="responsive">
+    <thead><tr>
+      <%- sortTh(list, 'codigo', 'Solicitação') %>
+      <% if (manager && view !== 'minhas') { %><%- sortTh(list, 'solicitante', 'Solicitante') %><% } %>
+      <th>Destino</th><th class="num">Itens</th>
+      <%- sortTh(list, 'status', 'Status') %>
+      <%- sortTh(list, 'enviado', 'Enviada em') %>
+      <%- sortTh(list, 'atualizado', 'Atualizada em') %>
+    </tr></thead>
+    <tbody>
+    <% for (const r of list.rows) { %>
+      <tr>
+        <td data-label="Solicitação"><a href="/solicitacoes/<%= r.id %>"><strong><%= r.code %></strong></a></td>
+        <% if (manager && view !== 'minhas') { %><td data-label="Solicitante"><%= r.requester %></td><% } %>
+        <td data-label="Destino"><%= r.cc_code || '' %><span class="sub"><%= r.project || '' %></span></td>
+        <td class="num" data-label="Itens"><%= r.n %></td>
+        <td data-label="Status"><%- pill('request', r.status) %><% if (r.needs_clarification && r.status === 'em_analise') { %> <span class="pill amber"><%= manager ? 'Aguardando solicitante' : 'Responda' %></span><% } %></td>
+        <td data-label="Enviada em"><%= r.submitted_at ? fmt.fmtDateTime(r.submitted_at) : '—' %></td>
+        <td data-label="Atualizada em"><%= fmt.fmtDateTime(r.updated_at) %></td>
+      </tr>
+    <% } %>
+    </tbody>
+  </table>
+</div>
+<%- include('../partials/pager') %>
+<% } %>
+<%- include('../partials/bottom') %>

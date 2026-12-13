@@ -1,0 +1,64 @@
+<%- include('../partials/top') %>
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Catálogo interno</div>
+    <h1>Lojinha</h1>
+    <p>Busque o material, escolha a quantidade e monte sua solicitação ao almoxarifado.</p>
+  </div>
+  <div class="actions">
+    <a class="btn sand" href="/lojinha/carrinho"><%- icon('cart') %>Minha solicitação<%= cartCount ? ` (${cartCount})` : '' %></a>
+  </div>
+</div>
+
+<form class="filters card" method="get" action="/lojinha" role="search">
+  <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Nome, código, categoria ou descrição"></div>
+  <div class="field"><label for="categoria">Categoria</label>
+    <select id="categoria" name="categoria" data-autosubmit>
+      <option value="">Todas</option>
+      <% for (const c of categories) { %><option value="<%= c.id %>" <%= String(query.categoria) === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% } %>
+    </select>
+  </div>
+  <div class="field"><label for="sort">Ordenar por</label>
+    <select id="sort" name="sort" data-autosubmit>
+      <% for (const [k, l] of [['nome', 'Nome'], ['codigo', 'Código'], ['categoria', 'Categoria'], ['saldo', 'Disponibilidade']]) { %><option value="<%= k %>" <%= list.sort === k ? 'selected' : '' %>><%= l %></option><% } %>
+    </select>
+  </div>
+  <label class="check"><input type="checkbox" name="disponivel" value="1" <%= query.disponivel === '1' ? 'checked' : '' %> data-autosubmit> Só disponíveis</label>
+  <div class="btns"><button class="btn"><%- icon('search') %>Buscar</button><% if (query.q || query.categoria || query.disponivel) { %><a class="btn ghost" href="/lojinha">Limpar</a><% } %></div>
+</form>
+
+<% if (!list.rows.length) { %>
+  <div class="card"><%- include('../partials/empty', { heading: 'Nenhum material encontrado', text: 'Tente outro termo ou remova os filtros. Se o item não existir no catálogo, fale com o almoxarifado.', ic: 'search' }) %></div>
+<% } else { %>
+<div class="catalog">
+  <% for (const p of list.rows) { const unavailable = p.quantity <= 0; const inCart = cart[p.id]; %>
+  <article class="product <%= unavailable ? 'unavailable' : '' %>">
+    <div class="thumb">
+      <svg class="wave" viewBox="0 0 300 108" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C60 55 110 90 170 72 S260 50 300 66 V108 H0z" fill="#051222" opacity=".35"/><path d="M0 86 C70 72 130 100 190 86 S270 74 300 84 V108 H0z" fill="#051222" opacity=".35"/></svg>
+      <%- icon(p.category_name.toLowerCase(), 'cat-icon') %>
+      <span class="cat"><%= p.category_name %></span>
+    </div>
+    <div class="body">
+      <h3><%= p.name %></h3>
+      <div class="meta"><span class="mono"><%= p.sku %></span><span>Local: <%= p.location || '—' %></span></div>
+      <% if (p.description) { %><p class="muted"><%= p.description.length > 110 ? p.description.slice(0, 107) + '…' : p.description %></p><% } %>
+      <div class="stock-line">
+        <span><span class="qty"><%= fmt.fmtQty(p.quantity) %></span> <small><%= p.unit_name.toLowerCase() %>(s) disponíveis</small></span>
+        <%- stockPill(p) %>
+      </div>
+      <% if (inCart) { %><span class="in-cart">✓ <%= fmt.fmtQty(inCart) %> <%= p.unit_code %> na sua solicitação</span><% } %>
+    </div>
+    <form method="post" action="/lojinha/carrinho/adicionar">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="product_id" value="<%= p.id %>">
+      <input type="hidden" name="back" value="<%= urlWith({}) %>">
+      <label class="sr-only" for="qty-<%= p.id %>">Quantidade de <%= p.name %> (<%= p.unit_name %>)</label>
+      <input id="qty-<%= p.id %>" class="qty-input" type="number" name="qty" min="<%= p.allows_fraction ? '0.001' : '1' %>" step="<%= p.allows_fraction ? '0.001' : '1' %>" value="1" required inputmode="decimal">
+      <button class="btn <%= unavailable ? 'secondary' : '' %>" <%= unavailable ? 'title=Sem saldo; o pedido poderá ser recusado ou atendido parcialmente' : '' %>><%- icon('plus') %><%= unavailable ? 'Solicitar mesmo assim' : 'Adicionar' %></button>
+    </form>
+  </article>
+  <% } %>
+</div>
+<%- include('../partials/pager') %>
+<% } %>
+<%- include('../partials/bottom') %>

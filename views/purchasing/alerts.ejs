@@ -1,0 +1,33 @@
+<%- include('../partials/top') %>
+<%- include('nav') %>
+<form class="filters" method="get" action="/compras/alertas" role="search">
+  <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Produto ou SKU"></div>
+  <div class="field"><label for="status">Status</label><select id="status" name="status" data-autosubmit>
+    <option value="abertos" <%= st === 'abertos' ? 'selected' : '' %>>Em aberto (todos)</option>
+    <% for (const [k, l] of Object.entries(ALERT_STATUS)) { %><option value="<%= k %>" <%= st === k ? 'selected' : '' %>><%= l %></option><% } %>
+    <option value="todos" <%= st === 'todos' ? 'selected' : '' %>>Todos</option>
+  </select></div>
+  <div class="btns"><button class="btn">Filtrar</button></div>
+</form>
+<% if (!list.rows.length) { %>
+  <div class="card"><%- include('../partials/empty', { heading: st === 'abertos' ? 'Nenhum alerta em aberto' : 'Nenhum alerta encontrado', text: 'Alertas são criados automaticamente quando um item atinge o estoque mínimo.', ic: 'check' }) %></div>
+<% } else { %>
+<div class="table-wrap"><table class="responsive">
+  <thead><tr><%- sortTh(list, 'data', 'Aberto em') %><%- sortTh(list, 'produto', 'Produto') %><%- sortTh(list, 'saldo', 'Saldo atual', 'num') %><th class="num">Mínimo</th><th class="num">Sugestão</th><th>Fornecedor</th><%- sortTh(list, 'status', 'Status') %></tr></thead>
+  <tbody>
+  <% for (const a of list.rows) { %>
+    <tr>
+      <td data-label="Aberto em"><a href="/compras/alertas/<%= a.id %>">#<%= a.id %></a> · <%= fmt.fmtDate(a.created_at) %></td>
+      <td data-label="Produto"><a href="/estoque/<%= a.product_id %>"><%= a.product_name %></a><span class="sub mono"><%= a.sku %></span></td>
+      <td class="num <%= a.current_qty <= a.min_stock ? 'neg' : '' %>" data-label="Saldo atual"><%= fmt.fmtQty(a.current_qty) %> <%= a.unit_code %></td>
+      <td class="num" data-label="Mínimo"><%= fmt.fmtQty(a.min_stock) %></td>
+      <td class="num" data-label="Sugestão"><strong><%= fmt.fmtQty(a.suggested_qty) %></strong> <%= a.unit_code %></td>
+      <td data-label="Fornecedor"><%= a.supplier_name || '—' %></td>
+      <td data-label="Status"><%- pill('alert', a.status) %><% if (a.po_ref) { %><span class="sub">PC <%= a.po_ref %></span><% } %></td>
+    </tr>
+  <% } %>
+  </tbody>
+</table></div>
+<%- include('../partials/pager') %>
+<% } %>
+<%- include('../partials/bottom') %>

@@ -1,0 +1,208 @@
+<%- include('../partials/top') %>
+<% const reviewable = ['enviado', 'em_analise'].includes(rq.status); const accepted = ['aceito', 'parcial'].includes(rq.status); %>
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Solicitação de materiais</div>
+    <h1><%= rq.code %> <%- pill('request', rq.status) %></h1>
+    <p>Criada por <strong><%= rq.requester_name %></strong><%= rq.requester_department ? ` (${rq.requester_department})` : '' %> em <%= fmt.fmtDateTime(rq.created_at) %><%= rq.submitted_at ? ` · enviada em ${fmt.fmtDateTime(rq.submitted_at)}` : '' %></p>
+  </div>
+  <div class="actions">
+    <% if (isOwner && rq.status === 'rascunho') { %>
+      <form method="post" action="/solicitacoes/<%= rq.id %>/editar" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn secondary"><%- icon('edit') %>Editar itens</button></form>
+      <form method="post" action="/solicitacoes/<%= rq.id %>/enviar" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sand"><%- icon('check') %>Enviar ao almoxarifado</button></form>
+      <form method="post" action="/solicitacoes/<%= rq.id %>/excluir" class="inline-form" data-confirm="Excluir este rascunho definitivamente?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn danger">Excluir rascunho</button></form>
+    <% } %>
+    <% if (manager && rq.status === 'enviado') { %>
+      <form method="post" action="/solicitacoes/<%= rq.id %>/analisar" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn secondary">Iniciar análise</button></form>
+    <% } %>
+  </div>
+</div>
+
+<% if (rq.needs_clarification && rq.status === 'em_analise') { %>
+  <div class="flash warning" role="status"><%- icon('alert') %><div><%= isOwner ? 'O almoxarifado pediu um esclarecimento. Responda abaixo para continuar a análise.' : 'Aguardando resposta do solicitante ao pedido de esclarecimento.' %></div></div>
+<% } %>
+<% if (rq.reviewer_notes && ['aceito', 'parcial', 'atendido', 'recusado'].includes(rq.status)) { %>
+  <div class="flash <%= rq.status === 'recusado' ? 'error' : 'info' %>"><%- icon('info') %><div><strong>Observação do almoxarifado<%= rq.reviewer_name ? ` (${rq.reviewer_name})` : '' %>:</strong> <%= rq.reviewer_notes %></div></div>
+<% } %>
+
+<div class="split">
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>Itens</h2></div>
+      <div class="table-wrap"><table class="responsive">
+        <thead><tr><th>Item</th><th class="num">Solicitado</th><% if (rq.status !== 'rascunho') { %><th class="num">Aprovado</th><th class="num">Baixado</th><% } %><% if (manager && (reviewable || accepted)) { %><th class="num">Saldo atual</th><% } %></tr></thead>
+        <tbody>
+        <% for (const it of rq.items) { %>
+          <tr>
+            <td data-label="Item"><strong><%= it.name %></strong><span class="sub mono"><%= it.sku %> · <%= it.location || 'sem local' %></span></td>
+            <td class="num" data-label="Solicitado"><%= fmt.fmtQty(it.qty_requested) %> <%= it.unit_code %></td>
+            <% if (rq.status !== 'rascunho') { %>
+              <td class="num" data-label="Aprovado"><%= it.qty_approved === null ? '—' : `${fmt.fmtQty(it.qty_approved)} ${it.unit_code}` %></td>
+              <td class="num" data-label="Baixado"><%= fmt.fmtQty(it.qty_debited) %> <%= it.unit_code %></td>
+            <% } %>
+            <% if (manager && (reviewable || accepted)) { %>
+              <td class="num" data-label="Saldo atual"><%= fmt.fmtQty(it.stock_qty) %> <%= it.unit_code %><% if (reviewable && it.qty_requested > it.stock_qty) { %><span class="sub neg">Insuficiente</span><% } %></td>
+            <% } %>
+          </tr>
+        <% } %>
+        </tbody>
+      </table></div>
+    </section>
+
+    <% if (manager && reviewable) { %>
+    <section class="card" id="analise">
+      <h2>Análise do almoxarifado</h2>
+      <p class="muted">Ao aceitar, o sistema valida o saldo e dá baixa no estoque na mesma operação. Nenhum saldo fica negativo.</p>
+      <details class="panel" open>
+        <summary>Aceitar para atendimento</summary>
+        <div class="inner">
+          <form method="post" action="/solicitacoes/<%= rq.id %>/aceitar" data-accept-form novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <fieldset class="actions">
+              <legend class="sr-only">Tipo de aceite</legend>
+              <label class="check"><input type="radio" name="mode" value="total" checked> Integral (todas as quantidades)</label>
+              <label class="check"><input type="radio" name="mode" value="parcial"> Parcial (definir quantidades)</label>
+            </fieldset>
+            <div data-partial-only class="mt"><p class="help muted">Preencha as quantidades apenas no aceite parcial.</p>
+              <div class="table-wrap"><table class="responsive">
+                <thead><tr><th>Item</th><th class="num">Solicitado</th><th class="num">Disponível</th><th>Aprovar</th></tr></thead>
+                <tbody>
+                <% for (const it of rq.items) { %>
+                  <tr>
+                    <td data-label="Item"><%= it.name %></td>
+                    <td class="num" data-label="Solicitado"><%= fmt.fmtQty(it.qty_requested) %> <%= it.unit_code %></td>
+                    <td class="num" data-label="Disponível"><%= fmt.fmtQty(it.stock_qty) %></td>
+                    <td data-label="Aprovar"><label class="sr-only" for="ap<%= it.id %>">Quantidade aprovada de <%= it.name %></label>
+                      <input id="ap<%= it.id %>" class="qty-input" type="number" name="approved[i<%= it.id %>]" min="0" max="<%= it.qty_requested %>" step="<%= it.allows_fraction ? '0.001' : '1' %>" value="<%= Math.min(it.qty_requested, Math.max(0, it.allows_fraction ? it.stock_qty : Math.floor(it.stock_qty))) %>"></td>
+                  </tr>
+                <% } %>
+                </tbody>
+              </table></div>
+            </div>
+            <div class="field mt"><label for="notes">Observação para o solicitante (opcional)</label><textarea id="notes" name="notes" maxlength="1000" placeholder="Ex.: separado no balcão 2"></textarea></div>
+            <div class="form-actions"><button class="btn ok"><%- icon('check') %>Aceitar e dar baixa no estoque</button></div>
+          </form>
+        </div>
+      </details>
+      <details class="panel">
+        <summary>Pedir esclarecimento</summary>
+        <div class="inner">
+          <form method="post" action="/solicitacoes/<%= rq.id %>/esclarecer" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="field"><label for="msg" class="req">Pergunta para o solicitante</label><textarea id="msg" name="message" required minlength="3" maxlength="1000"></textarea></div>
+            <div class="form-actions"><button class="btn secondary">Enviar pergunta</button></div>
+          </form>
+        </div>
+      </details>
+      <details class="panel">
+        <summary>Recusar</summary>
+        <div class="inner">
+          <form method="post" action="/solicitacoes/<%= rq.id %>/recusar" data-confirm="Confirmar a recusa desta solicitação?" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="field"><label for="reason" class="req">Motivo da recusa</label><textarea id="reason" name="reason" required minlength="3" maxlength="1000"></textarea></div>
+            <div class="form-actions"><button class="btn danger"><%- icon('x') %>Recusar solicitação</button></div>
+          </form>
+        </div>
+      </details>
+    </section>
+    <% } %>
+
+    <% if (manager && accepted) { %>
+    <section class="card">
+      <h2>Atendimento</h2>
+      <form method="post" action="/solicitacoes/<%= rq.id %>/retirado" class="stack" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="field"><label for="note">Observação da retirada (opcional)</label><input id="note" type="text" name="note" maxlength="500" placeholder="Ex.: retirado por Lucas no balcão 2"></div>
+        <div class="form-actions"><button class="btn"><%- icon('check') %>Registrar retirada</button></div>
+      </form>
+      <details class="panel mt">
+        <summary>Alterar quantidades aprovadas</summary>
+        <div class="inner">
+          <p class="muted">O estoque será ajustado apenas pela diferença (saída adicional ou estorno), sem duplicar lançamentos.</p>
+          <form method="post" action="/solicitacoes/<%= rq.id %>/alterar" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="table-wrap"><table class="responsive">
+              <thead><tr><th>Item</th><th class="num">Solicitado</th><th class="num">Aprovado</th><th>Nova quantidade</th></tr></thead>
+              <tbody>
+              <% for (const it of rq.items) { %>
+                <tr><td data-label="Item"><%= it.name %></td><td class="num" data-label="Solicitado"><%= fmt.fmtQty(it.qty_requested) %></td><td class="num" data-label="Aprovado"><%= fmt.fmtQty(it.qty_approved) %></td>
+                  <td data-label="Nova"><label class="sr-only" for="ch<%= it.id %>">Nova quantidade de <%= it.name %></label><input id="ch<%= it.id %>" class="qty-input" type="number" name="approved[i<%= it.id %>]" min="0" max="<%= it.qty_requested %>" step="<%= it.allows_fraction ? '0.001' : '1' %>" value="<%= it.qty_approved %>"></td></tr>
+              <% } %>
+              </tbody>
+            </table></div>
+            <div class="field mt"><label for="chreason" class="req">Motivo da alteração</label><input id="chreason" type="text" name="reason" required minlength="5" maxlength="500"></div>
+            <div class="form-actions"><button class="btn secondary">Salvar alteração</button></div>
+          </form>
+        </div>
+      </details>
+    </section>
+    <% } %>
+
+    <% if ((isOwner && reviewable) || (manager && (reviewable || accepted))) { %>
+    <details class="panel">
+      <summary>Cancelar solicitação</summary>
+      <div class="inner">
+        <% if (accepted) { %><p class="notice">Este pedido já baixou estoque. Ao cancelar, todas as quantidades baixadas serão estornadas automaticamente.</p><% } %>
+        <form method="post" action="/solicitacoes/<%= rq.id %>/cancelar" data-confirm="Confirmar o cancelamento?" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="field mt"><label for="creason" class="<%= accepted ? 'req' : '' %>">Motivo</label><input id="creason" type="text" name="reason" maxlength="500" <%= accepted ? 'required minlength=5' : '' %>></div>
+          <div class="form-actions"><button class="btn danger">Cancelar solicitação</button></div>
+        </form>
+      </div>
+    </details>
+    <% } %>
+
+    <% if (rq.movements.length) { %>
+    <section class="card">
+      <h2>Movimentações de estoque deste pedido</h2>
+      <div class="table-wrap"><table class="responsive">
+        <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th class="num">Quantidade</th><th>Responsável</th></tr></thead>
+        <tbody>
+        <% for (const m of rq.movements) { %>
+          <tr><td data-label="Data"><%= fmt.fmtDateTime(m.created_at) %></td><td data-label="Tipo"><%- pill('movement', m.type) %></td><td data-label="Item"><%= m.name %></td>
+            <td class="num <%= m.quantity > 0 ? 'pos' : 'neg' %>" data-label="Quantidade"><%= m.quantity > 0 ? '+' : '' %><%= fmt.fmtQty(m.quantity) %></td><td data-label="Responsável"><%= m.user_name %></td></tr>
+        <% } %>
+        </tbody>
+      </table></div>
+    </section>
+    <% } %>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <h2>Detalhes</h2>
+      <dl class="dl">
+        <dt>Centro de custo</dt><dd><%= rq.cost_center_code ? `${rq.cost_center_code} — ${rq.cost_center_name}` : '—' %></dd>
+        <dt>Projeto</dt><dd><%= rq.project || '—' %></dd>
+        <dt>Justificativa</dt><dd><%= rq.justification || '—' %></dd>
+        <dt>Responsável</dt><dd><%= rq.reviewer_name || '—' %></dd>
+      </dl>
+    </section>
+
+    <% if (rq.messages.length || (isOwner && reviewable)) { %>
+    <section class="card">
+      <h2>Mensagens</h2>
+      <% for (const m of rq.messages) { %>
+        <div class="msg <%= m.user_id === user.id ? 'mine' : '' %>"><header><strong><%= m.user_name %></strong> · <%= fmt.fmtDateTime(m.created_at) %><%= m.kind === 'esclarecimento' ? ' · pedido de esclarecimento' : '' %></header><%= m.body %></div>
+      <% } %>
+      <% if (isOwner && reviewable) { %>
+        <form method="post" action="/solicitacoes/<%= rq.id %>/responder" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="field"><label for="reply"><%= rq.needs_clarification ? 'Sua resposta' : 'Mensagem ao almoxarifado' %></label><textarea id="reply" name="message" required minlength="2" maxlength="1000"></textarea></div>
+          <div class="form-actions"><button class="btn secondary">Enviar</button></div>
+        </form>
+      <% } %>
+    </section>
+    <% } %>
+
+    <section class="card">
+      <h2>Histórico de status</h2>
+      <ul class="timeline">
+        <% for (const h of rq.history) { %>
+          <li><strong><%= REQUEST_STATUS[h.to_status] %></strong><%= h.user_name ? ` · ${h.user_name}` : '' %><% if (h.note) { %><br><span class="muted"><%= h.note %></span><% } %><time><%= fmt.fmtDateTime(h.created_at) %></time></li>
+        <% } %>
+      </ul>
+    </section>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

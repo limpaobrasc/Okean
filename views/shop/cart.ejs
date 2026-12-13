@@ -1,0 +1,76 @@
+<%- include('../partials/top') %>
+<% const o = old || {}; %>
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><%= editing ? `Editando rascunho ${editing.code}` : 'Nova solicitação' %></div>
+    <h1>Minha solicitação</h1>
+    <p>Revise os itens, informe o centro de custo ou projeto e envie ao almoxarifado.</p>
+  </div>
+  <div class="actions"><a class="btn secondary" href="/lojinha"><%- icon('plus') %>Adicionar mais itens</a></div>
+</div>
+
+<% if (!items.length) { %>
+  <div class="card"><%- include('../partials/empty', { heading: 'Sua solicitação está vazia', text: 'Adicione materiais pela lojinha.', href: '/lojinha', linkText: 'Ir para a lojinha', ic: 'cart' }) %></div>
+<% } else { %>
+<form method="post" action="/lojinha/carrinho/enviar" novalidate id="cart-form">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <section class="card">
+    <div class="card-head"><h2>Itens (<%= items.length %>)</h2></div>
+    <div class="table-wrap"><table class="responsive">
+      <thead><tr><th>Item</th><th>Local</th><th class="num">Disponível</th><th>Quantidade</th><th>Situação</th><th><span class="sr-only">Remover</span></th></tr></thead>
+      <tbody>
+      <% for (const it of items) { const over = it.qty > it.quantity; %>
+        <tr>
+          <td data-label="Item"><strong><%= it.name %></strong><span class="sub mono"><%= it.sku %></span></td>
+          <td data-label="Local"><%= it.location || '—' %></td>
+          <td class="num" data-label="Disponível"><%= fmt.fmtQty(it.quantity) %> <%= it.unit_code %></td>
+          <td data-label="Quantidade">
+            <label class="sr-only" for="q<%= it.id %>">Quantidade de <%= it.name %></label>
+            <input id="q<%= it.id %>" class="qty-input" type="number" name="qty[p<%= it.id %>]" value="<%= it.qty %>" min="<%= it.allows_fraction ? '0.001' : '1' %>" step="<%= it.allows_fraction ? '0.001' : '1' %>" inputmode="decimal"> <%= it.unit_code %>
+          </td>
+          <td data-label="Situação"><% if (it.archived) { %><span class="pill red">Fora do catálogo</span><% } else if (over) { %><span class="pill amber">Acima do saldo</span><span class="sub">Pode ser atendido parcialmente</span><% } else { %><span class="pill green">Disponível</span><% } %></td>
+          <td data-label=""><label class="check"><input type="checkbox" name="remove[p<%= it.id %>]" value="1"> Remover</label></td>
+        </tr>
+      <% } %>
+      </tbody>
+    </table></div>
+    <% if (items.some(i => i.qty > i.quantity)) { %>
+      <p class="notice mt">Há itens com quantidade maior que o saldo atual. Você pode enviar mesmo assim: o almoxarifado decidirá entre atendimento parcial, recusa ou aguardar reposição.</p>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <h2>Destino e justificativa</h2>
+    <div class="form-grid">
+      <div class="field <%= errors.cost_center_id ? 'has-error' : '' %>">
+        <label for="cost_center_id">Centro de custo</label>
+        <select id="cost_center_id" name="cost_center_id">
+          <option value="">Selecione…</option>
+          <% const ccSel = String(o.cost_center_id ?? (editing ? editing.cost_center_id : '') ?? ''); %>
+          <% for (const c of costCenters) { %><option value="<%= c.id %>" <%= ccSel === String(c.id) ? 'selected' : '' %>><%= c.code %> — <%= c.name %></option><% } %>
+        </select>
+        <span class="help">Informe o centro de custo ou o projeto (ao menos um).</span>
+        <% if (errors.cost_center_id) { %><span class="err"><%= errors.cost_center_id %></span><% } %>
+      </div>
+      <div class="field">
+        <label for="project">Projeto / casco</label>
+        <input id="project" name="project" type="text" maxlength="120" value="<%= o.project ?? (editing ? editing.project || '' : '') %>" placeholder="Ex.: OKEAN 57 — Casco 14">
+      </div>
+      <div class="field full">
+        <label for="justification">Justificativa (opcional)</label>
+        <textarea id="justification" name="justification" maxlength="1000"><%= o.justification ?? (editing ? editing.justification || '' : '') %></textarea>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn secondary" type="submit" name="intent" value="atualizar">Atualizar quantidades</button>
+      <button class="btn secondary" type="submit" name="intent" value="rascunho">Salvar rascunho</button>
+      <button class="btn sand" type="submit" name="intent" value="enviar"><%- icon('check') %>Enviar ao almoxarifado</button>
+    </div>
+  </section>
+</form>
+<form method="post" action="/lojinha/carrinho/limpar" class="mt right" data-confirm="Esvaziar a solicitação? Os itens serão removidos.">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <button class="btn ghost sm"><%- icon('x') %>Esvaziar<%= editing ? ' e sair da edição' : '' %></button>
+</form>
+<% } %>
+<%- include('../partials/bottom') %>

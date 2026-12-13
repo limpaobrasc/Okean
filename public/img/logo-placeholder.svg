@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Espaço reservado para o logotipo">
+  <!-- ESPAÇO RESERVADO: substitua por public/img/logo.svg oficial da marca, com autorização. -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0b2236" stroke="#c7ad80" stroke-width="2" stroke-dasharray="5 4"/>
+  <path d="M12 38c5-5 10-5 15 0s10 5 15 0 7-4 10-2" fill="none" stroke="#c7ad80" stroke-width="3" stroke-linecap="round"/>
+  <path d="M12 46c5-5 10-5 15 0s10 5 15 0 7-4 10-2" fill="none" stroke="#2a74a6" stroke-width="3" stroke-linecap="round"/>
+  <path d="M32 14v18M25 22h14" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

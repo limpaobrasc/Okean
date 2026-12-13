@@ -1,0 +1,38 @@
+<%- include('partials/top') %>
+<div class="page-head">
+  <div><div class="eyebrow">Central</div><h1>Notificações</h1><p><%= unread %> não lida(s).</p></div>
+  <div class="actions">
+    <% if (unread) { %><form method="post" action="/notificacoes/marcar-todas" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn secondary"><%- icon('check') %>Marcar todas como lidas</button></form><% } %>
+  </div>
+</div>
+<nav class="tabs" aria-label="Filtro">
+  <a href="/notificacoes" <%- !unreadOnly ? 'aria-current="page"' : '' %>>Todas</a>
+  <a href="/notificacoes?filtro=nao_lidas" <%- unreadOnly ? 'aria-current="page"' : '' %>>Não lidas<span class="n"><%= unread %></span></a>
+</nav>
+<section class="card flush">
+  <% if (!items.length) { %>
+    <%- include('partials/empty', { heading: unreadOnly ? 'Tudo em dia' : 'Nenhuma notificação ainda', text: unreadOnly ? 'Você não tem notificações não lidas.' : 'Avisos sobre pedidos e reposição aparecerão aqui.', ic: 'bell' }) %>
+  <% } else { %>
+    <% for (const n of items) { %>
+      <div class="notif <%= n.read_at ? '' : 'unread' %>">
+        <span class="dot" aria-hidden="true"></span>
+        <div class="txt">
+          <strong><% if (n.link) { %><a href="/notificacoes/<%= n.id %>/abrir"><%= n.title %></a><% } else { %><%= n.title %><% } %></strong>
+          <% if (n.body) { %><p><%= n.body %></p><% } %>
+          <time><%= fmt.fmtDateTime(n.created_at) %><%= n.read_at ? '' : ' · não lida' %></time>
+        </div>
+        <% if (!n.read_at) { %>
+          <form method="post" action="/notificacoes/<%= n.id %>/lida"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="filtro" value="<%= unreadOnly ? 'nao_lidas' : '' %>"><button class="btn ghost sm">Marcar como lida</button></form>
+        <% } %>
+      </div>
+    <% } %>
+  <% } %>
+</section>
+<% if (list.pages > 1) { %>
+<div class="pager"><span>Página <%= list.page %> de <%= list.pages %></span><nav aria-label="Paginação">
+  <% if (list.page > 1) { %><a href="<%= urlWith({ page: list.page - 1 }) %>">‹ Anteriores</a><% } %>
+  <% if (list.page < list.pages) { %><a href="<%= urlWith({ page: list.page + 1 }) %>">Mais antigas ›</a><% } %>
+</nav></div>
+<% } %>
+<p class="muted mt">As notificações ficam nesta central. O envio por e-mail só ocorre quando um servidor SMTP real é configurado pelo administrador.</p>
+<%- include('partials/bottom') %>
