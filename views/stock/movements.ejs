@@ -1,21 +1,40 @@
 <%- include('../partials/top') %>
 <div class="page-head">
-  <div><div class="eyebrow">Estoque</div><h1>Movimentações</h1><p>Histórico completo de entradas, saídas, ajustes, transferências e estornos.</p></div>
+  <div>
+    <div class="eyebrow"><a href="/estoque">Estoque</a> · Rastreabilidade</div>
+    <h1>Histórico de movimentações</h1>
+    <p>Registro cronológico completo de entradas, saídas, ajustes, transferências e estornos.</p>
+  </div>
   <div class="actions">
     <a class="btn secondary" href="/estoque">Voltar ao estoque</a>
     <% if (can('reports.view')) { const { tipo: mt, page, sort, dir, ...rest } = query; const qs = new URLSearchParams({ ...rest, ...(mt ? { mtipo: mt } : {}) }).toString(); %>
-    <a class="btn secondary" href="/relatorios/exportar?tipo=movimentacoes&formato=xlsx&<%= qs %>"><%- icon('download') %>Excel</a>
-    <a class="btn secondary" href="/relatorios/exportar?tipo=movimentacoes&formato=csv&<%= qs %>"><%- icon('download') %>CSV</a><% } %>
+      <a class="btn secondary" href="/relatorios/exportar?tipo=movimentacoes&formato=csv&<%= qs %>"><%- icon('download') %>CSV</a>
+      <a class="btn teal" href="/relatorios/exportar?tipo=movimentacoes&formato=xlsx&<%= qs %>"><%- icon('download') %>Excel (.xlsx)</a>
+    <% } %>
   </div>
 </div>
+
 <form class="filters" method="get" action="/estoque/movimentacoes" role="search">
-  <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Produto, SKU, motivo, documento ou solicitação"></div>
-  <div class="field"><label for="tipo">Tipo</label><select id="tipo" name="tipo" data-autosubmit><option value="">Todos</option><% for (const [k, l] of Object.entries(MOVEMENT_TYPES)) { %><option value="<%= k %>" <%= query.tipo === k ? 'selected' : '' %>><%= l %></option><% } %></select></div>
-  <div class="field"><label for="categoria">Categoria</label><select id="categoria" name="categoria" data-autosubmit><option value="">Todas</option><% for (const c of categories) { %><option value="<%= c.id %>" <%= String(query.categoria) === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% } %></select></div>
+  <% if (query.produto) { %><input type="hidden" name="produto" value="<%= query.produto %>"><% } %>
+  <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Produto, SKU, motivo, documento ou código SOL"></div>
+  <div class="field"><label for="tipo">Tipo</label>
+    <select id="tipo" name="tipo" data-autosubmit><option value="">Todos</option>
+      <% for (const [k, l] of Object.entries(MOVEMENT_TYPES)) { %><option value="<%= k %>" <%= query.tipo === k ? 'selected' : '' %>><%= l %></option><% } %>
+    </select>
+  </div>
+  <div class="field"><label for="categoria">Categoria</label>
+    <select id="categoria" name="categoria" data-autosubmit><option value="">Todas</option>
+      <% for (const c of categories) { %><option value="<%= c.id %>" <%= String(query.categoria) === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% } %>
+    </select>
+  </div>
   <div class="field"><label for="de">De</label><input id="de" type="date" name="de" value="<%= query.de || '' %>"></div>
   <div class="field"><label for="ate">Até</label><input id="ate" type="date" name="ate" value="<%= query.ate || '' %>"></div>
-  <div class="btns"><button class="btn">Filtrar</button></div>
+  <div class="btns">
+    <button class="btn" type="submit"><%- icon('search') %>Filtrar</button>
+    <% if (query.q || query.tipo || query.categoria || query.de || query.ate || query.produto) { %><a class="btn ghost" href="/estoque/movimentacoes">Limpar</a><% } %>
+  </div>
 </form>
+
 <%- include('table', { rows: list.rows, showProduct: true }) %>
 <%- include('../partials/pager') %>
 <%- include('../partials/bottom') %>

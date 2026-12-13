@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
 const { createServices } = require('./services');
-const { SqliteStore, csrf, flash, requireAuth, formState } = require('./web/middleware');
+const { MAX_SESSION_LIFETIME_MS, SqliteStore, csrf, flash, requireAuth, formState } = require('./web/middleware');
 const { can, ROLES, REQUEST_STATUS, ALERT_STATUS, PO_STATUS, MOVEMENT_TYPES } = require('./constants');
 const util = require('./util');
 const { urlWith } = require('./web/list');
@@ -13,73 +13,165 @@ const { icon } = require('./web/icons');
 const helpers = require('./web/helpers');
 
 function sessionSecret(dataDir) {
+  if (process.env.NODE_ENV === 'production') {
+    if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.trim().length < 32) {
+      throw new Error('Em produção (NODE_ENV=production), defina SESSION_SECRET com no mínimo 32 caracteres aleatórios.');
+    }
+    return process.env.SESSION_SECRET;
+  }
   if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
   // Sem variável definida: gera um segredo aleatório e guarda localmente (nunca um valor fixo no código).
   const file = path.join(dataDir, '.session-secret');
-  try { return fs.readFileSync(file, 'utf8').trim(); } catch { /* cria */ }
+  try {
+    const existing = fs.readFileSync(file, 'utf8').trim();
+    if (existing.length >= 32) return existing;
+  } catch { /* cria */ }
   const s = crypto.randomBytes(48).toString('hex');
-  fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   fs.writeFileSync(file, s, { mode: 0o600 });
   return s;
 }
 
-function createApp(db, { dataDir = path.join(__dirname, '..', 'data'), demoMode = process.env.DEMO_MODE === '1' } = {}) {
+function parseTrustProxy(val) {
+  if (!val || val === '0' || val === 'false') return false;
+  if (val === 'true') return true;
+  if (/^\d+$/.test(String(val))) return Number(val);
+  return val;
+}
+
+function isDevIframePreview() {
+  return process.env.NODE_ENV !== 'production' && process.env.DEV_IFRAME_PREVIEW === '1';
+}
+
+function cookieOptions() {
+  if (isDevIframePreview()) {
+    return {
+      httpOnly: true,
+      sameSite: 'none',
+      secure: true,
+      partitioned: true,
+      path: '/',
+    };
+  }
+  return {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.COOKIE_SECURE === '1',
+    path: '/',
+  };
+}
+
+function createApp(db, {
+  dataDir = path.join(__dirname, '..', 'data'),
+  demoMode = process.env.NODE_ENV !== 'production' && (process.env.DEMO_MODE === '1' || process.env.DEMO_HINTS === '1'),
+} = {}) {
   const svc = createServices(db);
   const app = express();
+  const sessionStore = new SqliteStore(db);
+  const devIframe = isDevIframePreview();
   app.locals.svc = svc;
+  app.locals.sessionStore = sessionStore;
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, '..', 'views'));
-  app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
+  app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
   app.disable('x-powered-by');
 
   app.use((req, res, next) => {
-    res.set({
-      'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'",
+    const csp = [
+      "default-src 'self'",
+      "img-src 'self' data:",
+      "font-src 'self'",
+      "style-src 'self'",
+      "script-src 'self'",
+      "object-src 'none'",
+      "form-action 'self'",
+      ...(devIframe ? [] : ["frame-ancestors 'none'"]),
+      "base-uri 'self'",
+    ].join('; ');
+    const headers = {
+      'Content-Security-Policy': csp,
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'same-origin',
-      'X-Frame-Options': 'DENY',
-    });
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    };
+    if (!devIframe) {
+      headers['X-Frame-Options'] = 'DENY';
+      headers['Cross-Origin-Opener-Policy'] = 'same-origin';
+      headers['Cross-Origin-Resource-Policy'] = 'same-origin';
+    }
+    if (process.env.COOKIE_SECURE === '1' || req.secure) {
+      headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+    }
+    res.set(headers);
     next();
   });
+
+  // Verificação leve de saúde operacional (não cria sessão nem expõe detalhes internos).
+  app.get('/saude', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const ok = db.open && db.prepare('SELECT 1 AS ok').get()?.ok === 1;
+      return res.status(ok ? 200 : 503).json({ ok: Boolean(ok) });
+    } catch {
+      return res.status(503).json({ ok: false });
+    }
+  });
+
   app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
+
+  // Rotas dinâmicas nunca devem ser cacheadas em disco/histórico (protege terminais compartilhados).
+  app.use((req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (req.query && typeof req.query === 'object') {
+      const clean = {};
+      for (const [k, v] of Object.entries(req.query)) {
+        const s = util.scalar(v);
+        if (s !== undefined && s !== null) clean[k] = String(s);
+      }
+      req.query = clean;
+    }
+    next();
+  });
+
   app.use(express.urlencoded({ extended: true, limit: '200kb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(session({
-    store: new SqliteStore(db),
+    store: sessionStore,
     secret: sessionSecret(dataDir),
     name: 'okean.sid',
     resave: false,
     saveUninitialized: false,
     rolling: true,
-    cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.COOKIE_SECURE === '1', maxAge: 8 * 3600e3 },
+    cookie: { ...cookieOptions(), maxAge: 8 * 3600e3 },
   }));
-  app.use((req, res, next) => {
-    // garante que a sessão exista para o token CSRF na tela de login
-    if (!req.session.started) req.session.started = Date.now();
-    next();
-  });
 
-  // Usuário atual + variáveis disponíveis em todas as views.
+  // Usuário atual, expiração absoluta de sessão e variáveis disponíveis em todas as views.
   app.use((req, res, next) => {
-    if (req.session.userId) {
-      const u = svc.users.getUser(req.session.userId);
-      if (u && u.active) req.user = u;
-      else delete req.session.userId;
+    if (req.session && req.session.userId) {
+      const expired = req.session.loginAt && (Date.now() - req.session.loginAt > MAX_SESSION_LIFETIME_MS);
+      const u = !expired ? svc.users.getUser(req.session.userId) : null;
+      if (u && u.active) {
+        req.user = u;
+      } else {
+        delete req.session.userId;
+        delete req.session.loginAt;
+      }
     }
     Object.assign(res.locals, {
       user: req.user || null,
       can: (perm) => can(req.user, perm),
       unread: req.user ? svc.core.unreadCount(req.user.id) : 0,
-      cartCount: req.session.cart ? Object.keys(req.session.cart).length : 0,
+      cartCount: req.session && req.session.cart ? Object.keys(req.session.cart).length : 0,
       path: req.path,
       query: req.query,
       urlWith: (changes) => urlWith(req.path, req.query, changes),
       sortTh: (list, key, label, cls = '') => {
         const active = list.sort === key;
         const dir = active && list.dir === 'asc' ? 'desc' : 'asc';
-        const arrow = active ? (list.dir === 'asc' ? ' ▲' : ' ▼') : '';
+        const arrow = active ? (list.dir === 'asc' ? ' ↑' : ' ↓') : '';
         const aria = active ? ` aria-sort="${list.dir === 'asc' ? 'ascending' : 'descending'}"` : '';
-        return `<th class="${cls}"${aria}><a class="${active ? 'sorted' : ''}" href="${helpers.esc(urlWith(req.path, req.query, { sort: key, dir, page: 1 }))}">${helpers.esc(label)}${arrow}</a></th>`;
+        const classAttr = cls ? ` class="${helpers.esc(cls)}"` : '';
+        return `<th${classAttr}${aria}><a class="${active ? 'sorted' : ''}" href="${helpers.esc(urlWith(req.path, req.query, { sort: key, dir, page: 1 }))}">${helpers.esc(label)}${arrow}</a></th>`;
       },
       ROLES, REQUEST_STATUS, ALERT_STATUS, PO_STATUS, MOVEMENT_TYPES,
       fmt: util,
@@ -103,7 +195,7 @@ function createApp(db, { dataDir = path.join(__dirname, '..', 'data'), demoMode 
   app.use(flash);
   app.use(formState);
 
-  app.use(require('./routes/auth')(svc, { demoMode }));
+  app.use(require('./routes/auth')(svc, { demoMode, cookieOptions }));
   app.use(requireAuth);
   app.use(require('./routes/dashboard')(svc));
   app.use(require('./routes/shop')(svc));
@@ -120,10 +212,13 @@ function createApp(db, { dataDir = path.join(__dirname, '..', 'data'), demoMode 
     if (err instanceof util.ServiceError) {
       return res.status(err.status).render('error', { title: 'Não foi possível concluir', status: err.status, message: err.message });
     }
-    console.error(err);
+    if (err && err.type === 'entity.too.large') {
+      return res.status(413).render('error', { title: 'Dados acima do limite', status: 413, message: 'Os dados enviados excedem o limite permitido.' });
+    }
+    console.error('[erro interno]', err && err.stack ? err.stack : err);
     res.status(500).render('error', { title: 'Erro interno', status: 500, message: 'Ocorreu um erro inesperado. A operação não foi concluída.' });
   });
   return app;
 }
 
-module.exports = { createApp };
+module.exports = { createApp, cookieOptions };

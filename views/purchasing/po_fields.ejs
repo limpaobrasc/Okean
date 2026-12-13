@@ -1,10 +1,40 @@
-<% const pv = (typeof old !== 'undefined' && old) ? old : po || {};
-   const costTxt = pv.unit_cost !== undefined ? pv.unit_cost : (pv.unit_cost_cents != null ? (pv.unit_cost_cents / 100).toFixed(2).replace('.', ',') : ''); %>
+<%
+  const hasOld = typeof old !== 'undefined' && old && Object.keys(old).length > 0;
+  const pv = hasOld ? old : (po || {});
+  const costTxt = pv.unit_cost !== undefined ? pv.unit_cost : (pv.unit_cost_cents != null ? (pv.unit_cost_cents / 100).toFixed(2).replace('.', ',') : '');
+%>
 <div class="form-grid">
-  <div class="field <%= errors.reference ? 'has-error' : '' %>"><label for="reference" class="req">Nº / referência do pedido</label><input id="reference" name="reference" type="text" maxlength="60" required value="<%= pv.reference || '' %>" placeholder="Ex.: PC-2026-0412"><% if (errors.reference) { %><span class="err"><%= errors.reference %></span><% } %></div>
-  <div class="field"><label for="po_supplier">Fornecedor</label><select id="po_supplier" name="supplier_id"><option value="">—</option><% for (const s of suppliers) { %><option value="<%= s.id %>" <%= String(pv.supplier_id) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% } %></select></div>
-  <div class="field <%= errors.qty_ordered ? 'has-error' : '' %>"><label for="qty_ordered" class="req">Quantidade<%= typeof unit !== 'undefined' && unit ? ` (${unit})` : '' %></label><input id="qty_ordered" name="qty_ordered" type="text" inputmode="decimal" required value="<%= pv.qty_ordered ?? '' %>"><% if (errors.qty_ordered) { %><span class="err"><%= errors.qty_ordered %></span><% } %></div>
-  <div class="field <%= errors.expected_date ? 'has-error' : '' %>"><label for="expected_date">Previsão de entrega</label><input id="expected_date" name="expected_date" type="date" value="<%= pv.expected_date || '' %>"></div>
-  <div class="field <%= errors.unit_cost ? 'has-error' : '' %>"><label for="unit_cost">Custo unitário (R$, opcional)</label><input id="unit_cost" name="unit_cost" type="text" inputmode="decimal" value="<%= costTxt %>"></div>
-  <div class="field full"><label for="po_notes">Observações</label><textarea id="po_notes" name="notes" maxlength="1000"><%= pv.notes || '' %></textarea></div>
+  <div class="field <%= errors.reference ? 'has-error' : '' %>">
+    <label for="reference" class="req">Nº / referência do pedido</label>
+    <input id="reference" name="reference" type="text" maxlength="60" required value="<%= pv.reference || '' %>" placeholder="Ex.: PC-2026-0412">
+    <% if (errors.reference) { %><span class="err"><%= errors.reference %></span><% } %>
+  </div>
+  <div class="field <%= errors.supplier_id ? 'has-error' : '' %>">
+    <label for="po_supplier">Fornecedor</label>
+    <select id="po_supplier" name="supplier_id"><option value="">—</option>
+      <% for (const s of suppliers) { %><option value="<%= s.id %>" <%= String(pv.supplier_id) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% } %>
+    </select>
+    <% if (errors.supplier_id) { %><span class="err"><%= errors.supplier_id %></span><% } %>
+  </div>
+  <div class="field <%= errors.qty_ordered ? 'has-error' : '' %>">
+    <label for="qty_ordered" class="req">Quantidade<%= typeof unit !== 'undefined' && unit ? ` (${unit})` : '' %></label>
+    <input id="qty_ordered" name="qty_ordered" type="text" inputmode="decimal" required value="<%= pv.qty_ordered ?? '' %>">
+    <% if (errors.qty_ordered) { %><span class="err"><%= errors.qty_ordered %></span><% } %>
+  </div>
+  <div class="field <%= errors.expected_date ? 'has-error' : '' %>">
+    <label for="expected_date">Previsão de entrega</label>
+    <input id="expected_date" name="expected_date" type="date" value="<%= pv.expected_date || '' %>">
+    <% if (errors.expected_date) { %><span class="err"><%= errors.expected_date %></span><% } %>
+  </div>
+  <% if (can('stock.cost')) { %>
+  <div class="field <%= errors.unit_cost ? 'has-error' : '' %>">
+    <label for="unit_cost">Custo unitário (R$, opcional)</label>
+    <input id="unit_cost" name="unit_cost" type="text" maxlength="20" inputmode="decimal" value="<%= costTxt %>" placeholder="0,00">
+    <% if (errors.unit_cost) { %><span class="err"><%= errors.unit_cost %></span><% } %>
+  </div>
+  <% } %>
+  <div class="field full">
+    <label for="po_notes">Observações</label>
+    <textarea id="po_notes" name="notes" maxlength="1000" placeholder="Condições comerciais, prazo acordado ou nº da cotação"><%= pv.notes || '' %></textarea>
+  </div>
 </div>

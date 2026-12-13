@@ -2,7 +2,11 @@
 const crypto = require('crypto');
 const session = require('express-session');
 const { can } = require('../constants');
-const { ServiceError } = require('../util');
+const { ServiceError, str, scalar, safeInternalPath } = require('../util');
+
+const MAX_SESSION_LIFETIME_MS = 24 * 3600e3;
+const SENSITIVE_FIELDS = new Set(['_csrf', 'password', 'password_confirm', 'current', 'new_password']);
+const KNOWN_AUTH_PREFIXES = ['/lojinha', '/solicitacoes', '/estoque', '/compras', '/relatorios', '/notificacoes', '/admin', '/conta'];
 
 /** Armazena sessões no próprio SQLite. */
 class SqliteStore extends session.Store {
@@ -12,11 +16,22 @@ class SqliteStore extends session.Store {
     this.getStmt = db.prepare('SELECT sess, expires FROM sessions WHERE sid=?');
     this.setStmt = db.prepare('INSERT INTO sessions(sid, sess, expires) VALUES (?,?,?) ON CONFLICT(sid) DO UPDATE SET sess=excluded.sess, expires=excluded.expires');
     this.delStmt = db.prepare('DELETE FROM sessions WHERE sid=?');
-    this.timer = setInterval(() => db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now()), 3600e3);
+    this.pruneStmt = db.prepare('DELETE FROM sessions WHERE expires < ?');
+    this.prune();
+    this.timer = setInterval(() => this.prune(), 3600e3);
     this.timer.unref();
+  }
+  prune() {
+    try {
+      if (this.db && this.db.open) this.pruneStmt.run(Date.now());
+    } catch { /* ignora caso o banco esteja fechando */ }
+  }
+  close() {
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
   }
   get(sid, cb) {
     try {
+      if (!this.db.open) return cb(null, null);
       const row = this.getStmt.get(sid);
       if (!row || row.expires < Date.now()) return cb(null, null);
       cb(null, JSON.parse(row.sess));
@@ -24,34 +39,51 @@ class SqliteStore extends session.Store {
   }
   set(sid, sess, cb) {
     try {
+      if (!this.db.open) return cb && cb(null);
       const exp = sess.cookie && sess.cookie.expires ? new Date(sess.cookie.expires).getTime() : Date.now() + 8 * 3600e3;
       this.setStmt.run(sid, JSON.stringify(sess), exp);
       cb && cb(null);
     } catch (e) { cb && cb(e); }
   }
   destroy(sid, cb) {
-    try { this.delStmt.run(sid); cb && cb(null); } catch (e) { cb && cb(e); }
+    try {
+      if (this.db.open) this.delStmt.run(sid);
+      cb && cb(null);
+    } catch (e) { cb && cb(e); }
   }
   touch(sid, sess, cb) { this.set(sid, sess, cb); }
 }
 
 function csrf(req, res, next) {
-  if (!req.session.csrf) req.session.csrf = crypto.randomBytes(24).toString('hex');
-  res.locals.csrfToken = req.session.csrf;
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-    const token = (req.body && req.body._csrf) || req.get('x-csrf-token');
-    const a = Buffer.from(String(token || ''));
-    const b = Buffer.from(req.session.csrf);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    const expected = req.session && req.session.csrf;
+    const token = scalar((req.body && req.body._csrf) || req.get('x-csrf-token'));
+    if (!expected || !token) {
+      res.locals.csrfToken = expected || '';
       return res.status(403).render('error', { title: 'Sessão expirada', status: 403, message: 'O formulário expirou. Volte, recarregue a página e tente novamente.' });
     }
+    const a = Buffer.from(String(token));
+    const b = Buffer.from(String(expected));
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      res.locals.csrfToken = expected;
+      return res.status(403).render('error', { title: 'Sessão expirada', status: 403, message: 'O formulário expirou. Volte, recarregue a página e tente novamente.' });
+    }
+    res.locals.csrfToken = expected;
+    return next();
+  }
+  // Em GET/HEAD, só persiste token CSRF em sessão quando autenticado, na tela de login ou se a sessão já existir.
+  if (req.user || req.path === '/entrar' || (req.session && req.session.csrf)) {
+    if (!req.session.csrf) req.session.csrf = crypto.randomBytes(24).toString('hex');
+    res.locals.csrfToken = req.session.csrf;
+  } else {
+    res.locals.csrfToken = '';
   }
   next();
 }
 
 function flash(req, res, next) {
-  res.locals.flash = req.session.flash || [];
-  delete req.session.flash;
+  res.locals.flash = (req.session && req.session.flash) || [];
+  if (req.session && req.session.flash) delete req.session.flash;
   req.flash = (type, message) => {
     req.session.flash = req.session.flash || [];
     req.session.flash.push({ type, message });
@@ -61,7 +93,12 @@ function flash(req, res, next) {
 
 function requireAuth(req, res, next) {
   if (!req.user) {
-    if (req.method === 'GET') req.session.returnTo = req.originalUrl;
+    if (req.method === 'GET') {
+      const target = safeInternalPath(req.originalUrl, '');
+      if (target && (target === '/' || KNOWN_AUTH_PREFIXES.some((p) => target === p || target.startsWith(p + '/') || target.startsWith(p + '?')))) {
+        if (target !== '/') req.session.returnTo = target;
+      }
+    }
     return res.redirect('/entrar');
   }
   next();
@@ -77,25 +114,68 @@ function requirePerm(...perms) {
   };
 }
 
-/** Limite simples de tentativas de login por IP+e-mail (em memória). */
-function loginLimiter({ max = 5, windowMs = 15 * 60e3 } = {}) {
+/**
+ * Limite de tentativas de login por IP+e-mail (normalizado com trim) e global por IP,
+ * com limpeza de chaves expiradas e teto de entradas em memória.
+ */
+function loginLimiter({ max = 5, maxIp = 20, windowMs = 15 * 60e3, maxEntries = 10000 } = {}) {
   const hits = new Map();
-  const key = (req) => `${req.ip}|${String(req.body.email || '').toLowerCase()}`;
+  let ops = 0;
+
+  const prune = (now) => {
+    for (const [k, v] of hits) {
+      if (now - v.first > windowMs) hits.delete(k);
+    }
+    while (hits.size > maxEntries) {
+      const oldest = hits.keys().next().value;
+      if (oldest === undefined) break;
+      hits.delete(oldest);
+    }
+  };
+
+  const acctKey = (req) => `acct:${req.ip || 'unknown'}|${str(req.body && req.body.email, 200).toLowerCase()}`;
+  const ipKey = (req) => `ip:${req.ip || 'unknown'}`;
+
+  const isUnder = (k, limit, now) => {
+    const h = hits.get(k);
+    if (!h) return true;
+    if (now - h.first > windowMs) { hits.delete(k); return true; }
+    return h.count < limit;
+  };
+
+  const bump = (k, now) => {
+    const h = hits.get(k);
+    if (!h || now - h.first > windowMs) hits.set(k, { first: now, count: 1 });
+    else h.count++;
+  };
+
   return {
     check(req) {
-      const h = hits.get(key(req));
-      if (!h) return true;
-      if (Date.now() - h.first > windowMs) { hits.delete(key(req)); return true; }
-      return h.count < max;
+      const now = Date.now();
+      if (++ops % 100 === 0 || hits.size > maxEntries) prune(now);
+      return isUnder(acctKey(req), max, now) && isUnder(ipKey(req), maxIp, now);
     },
     fail(req) {
-      const k = key(req);
-      const h = hits.get(k);
-      if (!h || Date.now() - h.first > windowMs) hits.set(k, { first: Date.now(), count: 1 });
-      else h.count++;
+      const now = Date.now();
+      bump(acctKey(req), now);
+      bump(ipKey(req), now);
+      if (hits.size > maxEntries) prune(now);
     },
-    reset(req) { hits.delete(key(req)); },
+    reset(req) {
+      hits.delete(acctKey(req));
+    },
   };
+}
+
+/** Remove campos sensíveis (senhas e CSRF) antes de guardar valores de formulário na sessão. */
+function sanitizeOldInput(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(body)) {
+    if (SENSITIVE_FIELDS.has(k)) continue;
+    out[k] = v;
+  }
+  return out;
 }
 
 /** Envolve handlers async e converte ServiceError em resposta amigável. */
@@ -112,27 +192,33 @@ function action(fn, { back } = {}) {
       if (e.status === 403) return res.status(403).render('error', { title: 'Acesso negado', status: 403, message: e.message });
       req.flash('error', e.message);
       if (e.details && !e.details.shortages) req.session.formErrors = e.details;
-      req.session.oldInput = req.body;
-      res.redirect(typeof back === 'function' ? back(req) : (back || safeBack(req)));
+      req.session.oldInput = sanitizeOldInput(req.body);
+      const target = typeof back === 'function' ? safeInternalPath(back(req), '/') : (back ? safeInternalPath(back, '/') : safeBack(req));
+      res.redirect(target);
     }
   });
 }
 
-/** Volta para a página anterior, aceitando apenas caminhos internos. */
+/** Volta para a página anterior, aceitando apenas caminhos internos do mesmo host. */
 function safeBack(req, fallback = '/') {
+  const ref = req.get('referer');
+  const host = req.get('host');
+  if (!ref || !host) return fallback;
   try {
-    const u = new URL(req.get('referer') || '', `http://${req.get('host')}`);
-    if (u.host !== req.get('host')) return fallback;
-    return u.pathname + u.search;
+    const u = new URL(ref, `http://${host}`);
+    if (u.host !== host) return fallback;
+    return safeInternalPath(u.pathname + u.search, fallback);
   } catch { return fallback; }
 }
 
 /** Disponibiliza erros e valores anteriores de formulário (após redirect). */
 function formState(req, res, next) {
-  res.locals.errors = req.session.formErrors || {};
-  res.locals.old = req.session.oldInput || null;
-  delete req.session.formErrors;
-  delete req.session.oldInput;
+  res.locals.errors = (req.session && req.session.formErrors) || {};
+  res.locals.old = (req.session && req.session.oldInput) || {};
+  if (req.session) {
+    delete req.session.formErrors;
+    delete req.session.oldInput;
+  }
   next();
 }
 
@@ -147,4 +233,7 @@ function keyed(obj, prefix) {
   return out;
 }
 
-module.exports = { keyed, SqliteStore, csrf, flash, requireAuth, requirePerm, loginLimiter, wrap, action, formState, safeBack };
+module.exports = {
+  MAX_SESSION_LIFETIME_MS, keyed, SqliteStore, csrf, flash, requireAuth, requirePerm,
+  loginLimiter, sanitizeOldInput, wrap, action, formState, safeBack,
+};

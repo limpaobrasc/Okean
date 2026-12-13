@@ -203,6 +203,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   sess TEXT NOT NULL,
   expires INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires);
 `;
 
 const DEFAULT_SETTINGS = {
@@ -214,8 +215,13 @@ const DEFAULT_SETTINGS = {
 
 function open(dbPath) {
   const file = dbPath || process.env.DB_PATH || path.join(__dirname, '..', 'data', 'okean.db');
-  if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (file !== ':memory:') {
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  }
   const db = new Database(file);
+  if (file !== ':memory:') {
+    try { fs.chmodSync(file, 0o600); } catch { /* plataformas sem chmod POSIX */ }
+  }
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');

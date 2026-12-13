@@ -1,8 +1,9 @@
 'use strict';
 const express = require('express');
 const { loginLimiter, requireAuth, action } = require('../web/middleware');
+const { str, safeInternalPath } = require('../util');
 
-module.exports = function authRoutes(svc, { demoMode }) {
+module.exports = function authRoutes(svc, { demoMode, cookieOptions }) {
   const r = express.Router();
   const limiter = loginLimiter();
 
@@ -15,7 +16,7 @@ module.exports = function authRoutes(svc, { demoMode }) {
   });
 
   r.post('/entrar', (req, res, next) => {
-    const email = String(req.body.email || '').trim();
+    const email = str(req.body.email, 200);
     const render = (msg, status = 401) => {
       const demoUsers = demoMode ? svc.db.prepare('SELECT name, email, role FROM users WHERE is_demo=1 AND active=1 ORDER BY id').all() : [];
       res.status(status).render('login', { title: 'Entrar', demoUsers, email, loginError: msg });
@@ -32,30 +33,42 @@ module.exports = function authRoutes(svc, { demoMode }) {
     req.session.regenerate((err) => {
       if (err) return next(err);
       req.session.userId = u.id;
+      req.session.loginAt = Date.now();
       svc.core.audit(u.id, 'login.sucesso', 'user', u.id, null, req.ip);
-      const target = typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/';
-      res.redirect(target);
+      res.redirect(safeInternalPath(returnTo, '/'));
     });
   });
 
   r.post('/sair', (req, res) => {
     if (req.user) svc.core.audit(req.user.id, 'logout', 'user', req.user.id, null, req.ip);
     req.session.destroy(() => {
-      res.clearCookie('okean.sid');
+      res.clearCookie('okean.sid', cookieOptions ? cookieOptions() : { path: '/' });
       res.redirect('/entrar');
     });
   });
 
   r.get('/conta', requireAuth, (req, res) => res.render('account', { title: 'Minha conta' }));
-  r.post('/conta/senha', requireAuth, action((req, res) => {
+  r.post('/conta/senha', requireAuth, action((req, res, next) => new Promise((resolve, reject) => {
     if (req.body.password !== req.body.password_confirm) {
       req.flash('error', 'A confirmação não confere com a nova senha.');
-      return res.redirect('/conta');
+      res.redirect('/conta');
+      return resolve();
     }
-    svc.users.changeOwnPassword(req.user, req.body.current, req.body.password);
-    req.flash('success', 'Senha alterada com sucesso.');
-    res.redirect('/conta');
-  }, { back: '/conta' }));
+    try {
+      svc.users.changeOwnPassword(req.user, req.body.current, req.body.password);
+    } catch (e) {
+      return reject(e);
+    }
+    const uid = req.user.id;
+    req.session.regenerate((err) => {
+      if (err) return next ? next(err) : reject(err);
+      req.session.userId = uid;
+      req.session.loginAt = Date.now();
+      req.session.flash = [{ type: 'success', message: 'Senha alterada com sucesso. Outras sessões ativas foram encerradas.' }];
+      res.redirect('/conta');
+      resolve();
+    });
+  }), { back: '/conta' }));
 
   return r;
 };

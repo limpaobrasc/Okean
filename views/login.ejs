@@ -13,53 +13,59 @@
 <div class="login2">
   <section class="login2-hero">
     <a class="brand brand-lg" href="/entrar">
-      <img class="brand-mark" src="/static/img/logo-mark.svg" alt="" width="56" height="56">
+      <img class="brand-mark" src="/static/img/logo-mark.svg" alt="" width="54" height="54">
       <span class="brand-text"><strong><%= orgName.split(' ')[0].toUpperCase() %></strong><span>Suprimentos</span></span>
     </a>
     <div class="login2-copy">
-      <div class="tag">Almoxarifado · Estaleiro</div>
+      <div class="tag">Almoxarifado · Construção Naval</div>
       <h1>Cada peça no lugar.<br><em>Cada casco no prazo.</em></h1>
-      <p>Catálogo interno, solicitações, estoque e reposição em uma única plataforma, feita para o ritmo da construção naval.</p>
+      <p>Catálogo interno de materiais, solicitações por centro de custo, controle de saldo e reposição em um único fluxo operacional.</p>
     </div>
     <div class="login2-panel">
-    <div class="login2-card">
-      <div class="eyebrow">Acesso interno</div>
-      <h2 class="login2-title">Entrar</h2>
-      <p class="muted">Use seu e-mail corporativo e senha.</p>
-      <% if (typeof loginError !== 'undefined' && loginError) { %>
-        <div class="flash error" role="alert"><%- icon('alert') %><div><%= loginError %></div></div>
-      <% } %>
-      <% for (const f of flash) { %><div class="flash <%= f.type %>" role="status"><div><%= f.message %></div></div><% } %>
-      <form method="post" action="/entrar" class="stack" novalidate>
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <div class="field">
-          <label for="email">E-mail</label>
-          <input id="email" name="email" type="email" autocomplete="username" required value="<%= email %>" autofocus>
-        </div>
-        <div class="field">
-          <label for="password">Senha</label>
-          <input id="password" name="password" type="password" autocomplete="current-password" required>
-        </div>
-        <button class="btn sand block" type="submit">Entrar</button>
-      </form>
-      <% if (demoUsers.length) { %>
-        <details class="demo-box">
-          <summary><strong>Ambiente de demonstração</strong> — dados fictícios</summary>
-          <p>Senha dos usuários de demonstração: <% if (process.env.DEMO_PASSWORD) { %>a definida em <code>DEMO_PASSWORD</code><% } else { %><code>Okean#Demo2026</code><% } %>. Esta caixa só aparece com <code>DEMO_MODE=1</code>.</p>
-          <table>
-            <tbody>
-            <% for (const d of demoUsers) { %>
-              <tr><td><%= ROLES[d.role] %></td><td class="mono"><%= d.email %></td></tr>
-            <% } %>
-            </tbody>
-          </table>
-        </details>
-      <% } %>
+      <div class="login2-card">
+        <div class="eyebrow">Acesso restrito</div>
+        <h2 class="login2-title">Entrar no sistema</h2>
+        <p class="muted">Informe seu e-mail corporativo e senha.</p>
+        <% if (typeof loginError !== 'undefined' && loginError) { %>
+          <div class="flash error" role="alert"><%- icon('alert') %><div class="flash-body"><%= loginError %></div></div>
+        <% } %>
+        <% for (const f of flash) { %><div class="flash <%= f.type %>" role="status"><div class="flash-body"><%= f.message %></div></div><% } %>
+        <form method="post" action="/entrar" class="stack" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="field">
+            <label for="email" class="req">E-mail</label>
+            <input id="email" name="email" type="email" maxlength="200" autocomplete="username" required value="<%= email %>" autofocus placeholder="voce@empresa.com.br">
+          </div>
+          <div class="field">
+            <label for="password" class="req">Senha</label>
+            <div class="pw-wrap">
+              <input id="password" name="password" type="password" maxlength="72" autocomplete="current-password" required>
+              <button type="button" class="pw-toggle" data-toggle-pw="password" aria-pressed="false">Mostrar</button>
+            </div>
+          </div>
+          <button class="btn sand block" type="submit">Entrar</button>
+        </form>
+        <% if (demoUsers.length) { %>
+          <details class="demo-box">
+            <summary><strong>Ambiente de demonstração</strong> — dados fictícios</summary>
+            <p class="mt">Senha de demonstração: <% if (process.env.DEMO_PASSWORD) { %>definida em <code>DEMO_PASSWORD</code><% } else { %><code>Okean#Demo2026</code><% } %>. Clique em um perfil para preencher o e-mail:</p>
+            <table>
+              <tbody>
+              <% for (const d of demoUsers) { %>
+                <tr>
+                  <td><strong><%= ROLES[d.role] %></strong></td>
+                  <td class="mono"><%= d.email %></td>
+                  <td class="right"><button type="button" class="linklike" data-fill-email="<%= d.email %>">Usar</button></td>
+                </tr>
+              <% } %>
+              </tbody>
+            </table>
+          </details>
+        <% } %>
+      </div>
     </div>
-    </div>
-    <div class="login2-foot">Uso interno · acesso restrito a colaboradores</div>
+    <div class="login2-foot">Aplicação web interna · acesso exclusivo a usuários autorizados</div>
   </section>
-
 </div>
 </body>
 </html>

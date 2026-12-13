@@ -2,16 +2,29 @@
 <div class="page-head">
   <div>
     <div class="eyebrow">Catálogo interno</div>
-    <h1>Lojinha</h1>
-    <p>Busque o material, escolha a quantidade e monte sua solicitação ao almoxarifado.</p>
+    <h1>Lojinha de materiais</h1>
+    <p>Busque o material, ajuste a quantidade e monte sua solicitação para retirada no almoxarifado.</p>
   </div>
   <div class="actions">
     <a class="btn sand" href="/lojinha/carrinho"><%- icon('cart') %>Minha solicitação<%= cartCount ? ` (${cartCount})` : '' %></a>
   </div>
 </div>
 
-<form class="filters card" method="get" action="/lojinha" role="search">
-  <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Nome, código, categoria ou descrição"></div>
+<ol class="flow-steps" aria-label="Etapas da solicitação">
+  <li class="current"><span class="step-num">1</span>Escolher materiais no catálogo</li>
+  <li><span class="step-num">2</span>Revisar quantidades e destino</li>
+  <li><span class="step-num">3</span>Análise e separação no almoxarifado</li>
+</ol>
+
+<div class="quick-chips" role="navigation" aria-label="Categorias rápidas">
+  <a class="chip" href="<%= urlWith({ categoria: '', page: 1 }) %>" <%- !query.categoria ? 'aria-current="true"' : '' %>>Todas</a>
+  <% for (const c of categories) { const active = String(query.categoria) === String(c.id); %>
+    <a class="chip" href="<%= urlWith({ categoria: c.id, page: 1 }) %>" <%- active ? 'aria-current="true"' : '' %>><%= c.name %></a>
+  <% } %>
+</div>
+
+<form class="filters" method="get" action="/lojinha" role="search">
+  <div class="field grow"><label for="q">Buscar material</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Nome, código SKU, categoria ou aplicação"></div>
   <div class="field"><label for="categoria">Categoria</label>
     <select id="categoria" name="categoria" data-autosubmit>
       <option value="">Todas</option>
@@ -20,45 +33,62 @@
   </div>
   <div class="field"><label for="sort">Ordenar por</label>
     <select id="sort" name="sort" data-autosubmit>
-      <% for (const [k, l] of [['nome', 'Nome'], ['codigo', 'Código'], ['categoria', 'Categoria'], ['saldo', 'Disponibilidade']]) { %><option value="<%= k %>" <%= list.sort === k ? 'selected' : '' %>><%= l %></option><% } %>
+      <% for (const [k, l] of [['nome', 'Nome'], ['codigo', 'Código SKU'], ['categoria', 'Categoria'], ['saldo', 'Disponibilidade']]) { %><option value="<%= k %>" <%= list.sort === k ? 'selected' : '' %>><%= l %></option><% } %>
     </select>
   </div>
-  <label class="check"><input type="checkbox" name="disponivel" value="1" <%= query.disponivel === '1' ? 'checked' : '' %> data-autosubmit> Só disponíveis</label>
-  <div class="btns"><button class="btn"><%- icon('search') %>Buscar</button><% if (query.q || query.categoria || query.disponivel) { %><a class="btn ghost" href="/lojinha">Limpar</a><% } %></div>
+  <label class="check"><input type="checkbox" name="disponivel" value="1" <%= query.disponivel === '1' ? 'checked' : '' %> data-autosubmit> Somente com saldo</label>
+  <div class="btns">
+    <button class="btn" type="submit"><%- icon('search') %>Buscar</button>
+    <% if (query.q || query.categoria || query.disponivel) { %><a class="btn ghost" href="/lojinha">Limpar</a><% } %>
+  </div>
 </form>
 
 <% if (!list.rows.length) { %>
-  <div class="card"><%- include('../partials/empty', { heading: 'Nenhum material encontrado', text: 'Tente outro termo ou remova os filtros. Se o item não existir no catálogo, fale com o almoxarifado.', ic: 'search' }) %></div>
+  <div class="card"><%- include('../partials/empty', { heading: 'Nenhum material encontrado', text: 'Tente outro termo ou limpe os filtros aplicados. Se o item não constar no catálogo, consulte o almoxarifado.', href: query.q || query.categoria || query.disponivel ? '/lojinha' : '', linkText: 'Limpar filtros', ic: 'search' }) %></div>
 <% } else { %>
 <div class="catalog">
   <% for (const p of list.rows) { const unavailable = p.quantity <= 0; const inCart = cart[p.id]; %>
   <article class="product <%= unavailable ? 'unavailable' : '' %>">
     <div class="thumb">
-      <svg class="wave" viewBox="0 0 300 108" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C60 55 110 90 170 72 S260 50 300 66 V108 H0z" fill="#051222" opacity=".35"/><path d="M0 86 C70 72 130 100 190 86 S270 74 300 84 V108 H0z" fill="#051222" opacity=".35"/></svg>
-      <%- icon(p.category_name.toLowerCase(), 'cat-icon') %>
+      <svg class="wave" viewBox="0 0 300 108" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C60 55 110 90 170 72 S260 50 300 66 V108 H0z" fill="#04101f" opacity=".35"/><path d="M0 86 C70 72 130 100 190 86 S270 74 300 84 V108 H0z" fill="#04101f" opacity=".35"/></svg>
       <span class="cat"><%= p.category_name %></span>
+      <% if (p.location) { %><span class="loc-tag" title="Localização no almoxarifado"><%= p.location %></span><% } %>
+      <%- icon(p.category_name.toLowerCase(), 'cat-icon') %>
     </div>
     <div class="body">
       <h3><%= p.name %></h3>
-      <div class="meta"><span class="mono"><%= p.sku %></span><span>Local: <%= p.location || '—' %></span></div>
+      <div class="meta"><span class="mono"><%= p.sku %></span><span>Unidade: <%= p.unit_name %> (<%= p.unit_code %>)</span></div>
       <% if (p.description) { %><p class="muted"><%= p.description.length > 110 ? p.description.slice(0, 107) + '…' : p.description %></p><% } %>
+      <% if (inCart) { %><span class="in-cart">✓ <%= fmt.fmtQty(inCart) %> <%= p.unit_code %> na sua solicitação</span><% } %>
       <div class="stock-line">
-        <span><span class="qty"><%= fmt.fmtQty(p.quantity) %></span> <small><%= p.unit_name.toLowerCase() %>(s) disponíveis</small></span>
+        <span><span class="qty"><%= fmt.fmtQty(p.quantity) %></span> <small><%= p.unit_code %> em saldo</small></span>
         <%- stockPill(p) %>
       </div>
-      <% if (inCart) { %><span class="in-cart">✓ <%= fmt.fmtQty(inCart) %> <%= p.unit_code %> na sua solicitação</span><% } %>
     </div>
     <form method="post" action="/lojinha/carrinho/adicionar">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <input type="hidden" name="product_id" value="<%= p.id %>">
       <input type="hidden" name="back" value="<%= urlWith({}) %>">
       <label class="sr-only" for="qty-<%= p.id %>">Quantidade de <%= p.name %> (<%= p.unit_name %>)</label>
-      <input id="qty-<%= p.id %>" class="qty-input" type="number" name="qty" min="<%= p.allows_fraction ? '0.001' : '1' %>" step="<%= p.allows_fraction ? '0.001' : '1' %>" value="1" required inputmode="decimal">
-      <button class="btn <%= unavailable ? 'secondary' : '' %>" <%= unavailable ? 'title=Sem saldo; o pedido poderá ser recusado ou atendido parcialmente' : '' %>><%- icon('plus') %><%= unavailable ? 'Solicitar mesmo assim' : 'Adicionar' %></button>
+      <div class="qty-stepper">
+        <button type="button" data-qty-delta="-1" aria-label="Diminuir quantidade de <%= p.name %>">−</button>
+        <input id="qty-<%= p.id %>" type="number" name="qty" min="<%= p.allows_fraction ? '0.001' : '1' %>" step="<%= p.allows_fraction ? '0.001' : '1' %>" value="1" required inputmode="decimal">
+        <button type="button" data-qty-delta="1" aria-label="Aumentar quantidade de <%= p.name %>">+</button>
+      </div>
+      <button class="btn <%= unavailable ? 'secondary' : 'teal' %>" type="submit" <%- unavailable ? 'title="Sem saldo atual; o pedido poderá ser recusado ou atendido parcialmente"' : '' %>>
+        <%- icon('plus') %><%= unavailable ? 'Solicitar item' : 'Adicionar' %>
+      </button>
     </form>
   </article>
   <% } %>
 </div>
 <%- include('../partials/pager') %>
+<% } %>
+
+<% if (cartCount) { %>
+<div class="cart-bar" role="region" aria-label="Resumo da solicitação atual">
+  <div>Você possui <strong><%= cartCount %> <%= cartCount === 1 ? 'item selecionado' : 'itens selecionados' %></strong> na sua solicitação.</div>
+  <a class="btn sand" href="/lojinha/carrinho">Revisar e enviar<%- icon('arrow-right') %></a>
+</div>
 <% } %>
 <%- include('../partials/bottom') %>

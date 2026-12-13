@@ -1,11 +1,20 @@
 <%- include('partials/top') %>
 <div class="page-head">
-  <div><div class="eyebrow">Central</div><h1>Notificações</h1><p><%= unread %> não lida(s).</p></div>
+  <div>
+    <div class="eyebrow">Central de avisos</div>
+    <h1>Notificações</h1>
+    <p><%= unread ? `Você possui ${unread} notificação(ões) não lida(s).` : 'Todas as notificações foram lidas.' %></p>
+  </div>
   <div class="actions">
-    <% if (unread) { %><form method="post" action="/notificacoes/marcar-todas" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn secondary"><%- icon('check') %>Marcar todas como lidas</button></form><% } %>
+    <% if (unread) { %>
+      <form method="post" action="/notificacoes/marcar-todas" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn secondary" type="submit"><%- icon('check') %>Marcar todas como lidas</button>
+      </form>
+    <% } %>
   </div>
 </div>
-<nav class="tabs" aria-label="Filtro">
+<nav class="tabs" aria-label="Filtro de notificações">
   <a href="/notificacoes" <%- !unreadOnly ? 'aria-current="page"' : '' %>>Todas</a>
   <a href="/notificacoes?filtro=nao_lidas" <%- unreadOnly ? 'aria-current="page"' : '' %>>Não lidas<span class="n"><%= unread %></span></a>
 </nav>
@@ -21,9 +30,16 @@
           <% if (n.body) { %><p><%= n.body %></p><% } %>
           <time><%= fmt.fmtDateTime(n.created_at) %><%= n.read_at ? '' : ' · não lida' %></time>
         </div>
-        <% if (!n.read_at) { %>
-          <form method="post" action="/notificacoes/<%= n.id %>/lida"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="filtro" value="<%= unreadOnly ? 'nao_lidas' : '' %>"><button class="btn ghost sm">Marcar como lida</button></form>
-        <% } %>
+        <div class="row-actions">
+          <% if (n.link) { %><a class="btn secondary sm" href="/notificacoes/<%= n.id %>/abrir">Abrir</a><% } %>
+          <% if (!n.read_at) { %>
+            <form method="post" action="/notificacoes/<%= n.id %>/lida" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="filtro" value="<%= unreadOnly ? 'nao_lidas' : '' %>">
+              <button class="btn ghost sm" type="submit">Marcar como lida</button>
+            </form>
+          <% } %>
+        </div>
       </div>
     <% } %>
   <% } %>
@@ -34,5 +50,5 @@
   <% if (list.page < list.pages) { %><a href="<%= urlWith({ page: list.page + 1 }) %>">Mais antigas ›</a><% } %>
 </nav></div>
 <% } %>
-<p class="muted mt">As notificações ficam nesta central. O envio por e-mail só ocorre quando um servidor SMTP real é configurado pelo administrador.</p>
+<p class="muted mt">As notificações ficam salvas nesta central. O envio complementar por e-mail só ocorre quando um servidor SMTP real é configurado pelo administrador.</p>
 <%- include('partials/bottom') %>

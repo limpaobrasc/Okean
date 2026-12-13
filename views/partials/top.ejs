@@ -9,7 +9,7 @@
   <script src="/static/js/app.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<a class="skip" href="#conteudo">Pular para o conteúdo principal</a>
 <div class="shell">
   <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-hidden="true" tabindex="-1">
   <aside class="sidebar" aria-label="Navegação principal">
@@ -20,39 +20,58 @@
     <% const navItem = (href, label, ic, extra) => { const cur = href === '/' ? path === '/' : path === href || path.startsWith(href + '/'); %>
       <li><a href="<%= href %>" <%- cur ? 'aria-current="page"' : '' %>><%- icon(ic) %><span><%= label %></span><% if (extra) { %><span class="count" aria-label="<%= extra %> pendentes"><%= extra %></span><% } %></a></li>
     <% } %>
+    <div class="nav-group-label">Operação</div>
     <ul class="nav">
       <% navItem('/', 'Painel', 'dashboard') %>
       <% navItem('/lojinha', 'Lojinha', 'shop') %>
       <% navItem('/solicitacoes', can('requests.manage') ? 'Solicitações' : 'Minhas solicitações', 'requests', navCounts.queue) %>
+    </ul>
+    <% if (can('stock.view') || can('purchasing.view') || can('reports.view')) { %>
+    <div class="nav-group-label">Suprimentos</div>
+    <ul class="nav">
       <% if (can('stock.view')) navItem('/estoque', 'Estoque', 'stock') %>
       <% if (can('purchasing.view')) navItem('/compras', 'Reposição e compras', 'purchasing', navCounts.alerts) %>
       <% if (can('reports.view')) navItem('/relatorios', 'Relatórios', 'reports') %>
-      <% if (can('admin.manage')) navItem('/admin', 'Administração', 'admin') %>
     </ul>
+    <% } %>
+    <% if (can('admin.manage')) { %>
+    <div class="nav-group-label">Sistema</div>
+    <ul class="nav">
+      <% navItem('/admin', 'Administração', 'admin') %>
+    </ul>
+    <% } %>
     <div class="sidebar-foot">
-      <%= orgName %> · uso interno<% if (demoMode) { %><br><strong>Ambiente de demonstração — dados fictícios</strong><% } %>
+      <div>Sistema interno de gestão · uso restrito</div>
+      <% if (demoMode) { %><span class="sidebar-demo-pill">Demonstração · dados fictícios</span><% } %>
     </div>
   </aside>
   <label for="nav-toggle" class="scrim" aria-hidden="true"></label>
   <div class="main">
     <header class="topbar">
-      <label for="nav-toggle" class="icon-btn menu-btn" title="Abrir menu"><%- icon('menu') %><span class="sr-only">Abrir menu</span></label>
-      <span class="crumb"><%= appName %></span>
+      <label for="nav-toggle" class="icon-btn menu-btn" title="Abrir menu de navegação"><%- icon('menu') %><span class="sr-only">Abrir menu de navegação</span></label>
+      <div class="crumb">
+        <span><%= appName %></span>
+        <% if (title) { %><span class="crumb-sep" aria-hidden="true">›</span><span class="crumb-cur"><%= title %></span><% } %>
+      </div>
       <span class="spacer"></span>
-      <a class="icon-btn" href="/lojinha/carrinho" title="Minha solicitação (carrinho)">
-        <%- icon('cart') %><span class="sr-only">Carrinho</span>
-        <% if (cartCount) { %><span class="badge-dot"><%= cartCount %></span><% } %>
+      <a class="top-action <%= cartCount ? 'has-items' : '' %>" href="/lojinha/carrinho" title="Minha solicitação de materiais">
+        <%- icon('cart') %>
+        <span class="top-label">Solicitação</span>
+        <% if (cartCount) { %><span class="badge-count" aria-label="<%= cartCount %> itens na solicitação"><%= cartCount %></span><% } %>
       </a>
-      <a class="icon-btn" href="/notificacoes" title="Notificações">
-        <%- icon('bell') %><span class="sr-only">Notificações<%= unread ? ` (${unread} não lidas)` : '' %></span>
-        <% if (unread) { %><span class="badge-dot"><%= unread > 99 ? '99+' : unread %></span><% } %>
+      <a class="top-action" href="/notificacoes" title="Central de notificações">
+        <%- icon('bell') %>
+        <span class="top-label">Avisos</span>
+        <% if (unread) { %><span class="badge-count alert" aria-label="<%= unread %> não lidas"><%= unread > 99 ? '99+' : unread %></span><% } %>
       </a>
       <div class="user-chip">
-        <a href="/conta" class="avatar" title="Minha conta"><%= initials(user.name) %></a>
-        <span class="who"><strong><%= user.name %></strong><small><%= ROLES[user.role] %></small></span>
-        <form method="post" action="/sair">
+        <a href="/conta" class="user-profile-link" title="Minha conta e senha">
+          <span class="avatar" aria-hidden="true"><%= initials(user.name) %></span>
+          <span class="who"><strong><%= user.name %></strong><small><%= ROLES[user.role] %></small></span>
+        </a>
+        <form method="post" action="/sair" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <button class="icon-btn" title="Sair"><%- icon('logout') %><span class="sr-only">Sair</span></button>
+          <button class="top-action" type="submit" title="Encerrar sessão"><%- icon('logout') %><span class="top-label">Sair</span></button>
         </form>
       </div>
     </header>
@@ -60,6 +79,7 @@
       <% for (const f of flash) { %>
         <div class="flash <%= f.type %>" role="<%= f.type === 'error' ? 'alert' : 'status' %>">
           <%- icon(f.type === 'success' ? 'check' : f.type === 'error' || f.type === 'warning' ? 'alert' : 'info') %>
-          <div><%= f.message %></div>
+          <div class="flash-body"><%= f.message %></div>
+          <button type="button" class="flash-close" data-dismiss-flash aria-label="Fechar mensagem" title="Fechar">×</button>
         </div>
       <% } %>

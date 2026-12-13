@@ -1,20 +1,44 @@
 <%- include('../partials/top') %>
-<div class="page-head"><div><div class="eyebrow">Administração</div><h1>Trilha de auditoria</h1><p>Registro das ações importantes: logins, pedidos, movimentações, compras e alterações de cadastro.</p></div></div>
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="/admin">Administração</a> · Conformidade</div>
+    <h1>Trilha de auditoria</h1>
+    <p>Registro cronológico das ações relevantes: autenticações, solicitações, movimentações de estoque, compras e cadastros.</p>
+  </div>
+</div>
 <%- include('nav') %>
+
+<div class="quick-chips" role="navigation" aria-label="Filtros rápidos de auditoria">
+  <% for (const [k, l] of [['', 'Todos os eventos'], ['login', 'Acessos e falhas de login'], ['solicitacao.', 'Solicitações'], ['estoque.', 'Estoque'], ['compra.', 'Compras'], ['usuario.', 'Usuários e senhas']]) { const active = (query.q || '') === k; %>
+    <a class="chip" href="<%= urlWith({ q: k, page: 1 }) %>" <%- active ? 'aria-current="true"' : '' %>><%= l %></a>
+  <% } %>
+</div>
+
 <form class="filters" method="get" action="/admin/auditoria" role="search">
-  <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Ação, usuário ou detalhe (ex.: solicitacao.aceita)"></div>
+  <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Ação (ex.: solicitacao.aceita, login_falhou), usuário ou detalhe"></div>
   <div class="field"><label for="de">De</label><input id="de" type="date" name="de" value="<%= query.de || '' %>"></div>
   <div class="field"><label for="ate">Até</label><input id="ate" type="date" name="ate" value="<%= query.ate || '' %>"></div>
-  <div class="btns"><button class="btn">Filtrar</button></div>
+  <div class="btns">
+    <button class="btn" type="submit"><%- icon('search') %>Filtrar</button>
+    <% if (query.q || query.de || query.ate) { %><a class="btn ghost" href="/admin/auditoria">Limpar</a><% } %>
+  </div>
 </form>
-<% if (!list.rows.length) { %><div class="card"><%- include('../partials/empty', { heading: 'Nenhum registro encontrado' }) %></div><% } else { %>
+
+<% if (!list.rows.length) { %>
+  <div class="card"><%- include('../partials/empty', { heading: 'Nenhum registro encontrado' }) %></div>
+<% } else { %>
 <div class="table-wrap"><table class="responsive">
-  <thead><tr><%- sortTh(list, 'data', 'Data/hora') %><th>Usuário</th><th>Ação</th><th>Registro</th><th>Detalhes</th><th>IP</th></tr></thead>
+  <thead><tr><%- sortTh(list, 'data', 'Data e hora') %><th>Usuário</th><th>Ação</th><th>Registro</th><th>Detalhes</th><th>IP</th></tr></thead>
   <tbody>
   <% for (const a of list.rows) { %>
-    <tr><td data-label="Data"><%= fmt.fmtDateTime(a.created_at) %></td><td data-label="Usuário"><%= a.user_name || 'Sistema' %></td>
-      <td data-label="Ação" class="mono"><%= a.action %></td><td data-label="Registro"><%= a.entity ? `${a.entity}${a.entity_id ? ' #' + a.entity_id : ''}` : '—' %></td>
-      <td data-label="Detalhes" class="mono"><%= a.details ? (a.details.length > 160 ? a.details.slice(0, 157) + '…' : a.details) : '' %></td><td data-label="IP" class="mono"><%= a.ip || '' %></td></tr>
+    <tr>
+      <td data-label="Data"><%= fmt.fmtDateTime(a.created_at) %></td>
+      <td data-label="Usuário"><%= a.user_name || 'Sistema' %></td>
+      <td data-label="Ação" class="mono"><%= a.action %></td>
+      <td data-label="Registro"><%= a.entity ? `${a.entity}${a.entity_id ? ' #' + a.entity_id : ''}` : '—' %></td>
+      <td data-label="Detalhes" class="mono" style="font-size:var(--t-xs);word-break:break-word"><%= a.details ? (a.details.length > 160 ? a.details.slice(0, 157) + '…' : a.details) : '—' %></td>
+      <td data-label="IP" class="mono"><%= a.ip || '—' %></td>
+    </tr>
   <% } %>
   </tbody>
 </table></div>

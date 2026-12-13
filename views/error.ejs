@@ -4,12 +4,31 @@
   <%- icon(status === 404 ? 'search' : 'alert') %>
   <h3><%= title %></h3>
   <p><%= message %></p>
-  <p><a class="btn secondary" href="/">Voltar ao painel</a></p>
+  <div class="actions" style="justify-content:center">
+    <a class="btn secondary" href="/">Voltar ao painel</a>
+    <a class="btn ghost" href="/lojinha">Ir para a lojinha</a>
+  </div>
 </div>
 <%- include('partials/bottom') %>
 <% } else { %>
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title><%= title %></title><link rel="stylesheet" href="/static/css/app.css"></head>
-<body><main class="content"><div class="card empty"><h3><%= title %></h3><p><%= message %></p><p><a class="btn secondary" href="/entrar">Ir para o login</a></p></div></main></body></html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · <%= typeof appName !== 'undefined' ? appName : 'Suprimentos' %></title>
+  <link rel="icon" href="/static/img/logo-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <main class="content" style="max-width:560px;padding-top:4rem">
+    <div class="card empty">
+      <%- icon(status === 404 ? 'search' : 'alert') %>
+      <h3><%= title %></h3>
+      <p><%= message %></p>
+      <p><a class="btn" href="/entrar">Ir para o login</a></p>
+    </div>
+  </main>
+</body>
+</html>
 <% } %>

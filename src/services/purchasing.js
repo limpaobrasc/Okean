@@ -1,7 +1,7 @@
 'use strict';
 /** Alertas de reposição, pedidos de compra e recebimento de mercadorias. */
-const { ServiceError, round, nowIso, str, parseNumber, parseMoneyToCents, fmtQty, EPS } = require('../util');
-const { ALERT_STATUS, ALERT_OPEN } = require('../constants');
+const { ServiceError, round, nowIso, str, parseNumber, parseMoneyToCents, fmtQty, EPS, isValidIsoDate } = require('../util');
+const { ALERT_STATUS, ALERT_OPEN, can } = require('../constants');
 
 // Transições manuais permitidas. "recebido" é definido pelo recebimento do pedido de compra.
 const ALERT_TRANSITIONS = {
@@ -58,7 +58,7 @@ module.exports = function purchasing(db, core, stock) {
     };
     if (!d.reference) errors.reference = 'Informe o número/referência do pedido de compra.';
     if (!Number.isFinite(d.qty_ordered) || d.qty_ordered <= 0) errors.qty_ordered = 'Quantidade deve ser maior que zero.';
-    if (d.expected_date && !/^\d{4}-\d{2}-\d{2}$/.test(d.expected_date)) errors.expected_date = 'Data inválida.';
+    if (d.expected_date && !isValidIsoDate(d.expected_date)) errors.expected_date = 'Data inválida.';
     if (d.supplier_id && !db.prepare('SELECT 1 FROM suppliers WHERE id=?').get(d.supplier_id)) errors.supplier_id = 'Fornecedor inválido.';
     try { d.unit_cost_cents = parseMoneyToCents(input.unit_cost); } catch { errors.unit_cost = 'Valor inválido.'; }
     if (Object.keys(errors).length && !partial) throw new ServiceError('Verifique os campos destacados.', 422, errors);
@@ -66,8 +66,9 @@ module.exports = function purchasing(db, core, stock) {
   }
 
   function createPurchaseOrder(user, input) {
-    const d = parsePO(input);
     return tx(() => {
+      const d = parsePO(input);
+      if (!can(user, 'stock.cost')) d.unit_cost_cents = null;
       let productId = Number(input.product_id);
       const alertId = Number(input.alert_id) || null;
       let alert = null;
@@ -78,6 +79,7 @@ module.exports = function purchasing(db, core, stock) {
         productId = alert.product_id;
       }
       const p = stock.requireProduct(productId);
+      if (p.archived) throw new ServiceError('Produto arquivado: reative-o antes de registrar pedido de compra.', 409);
       d.qty_ordered = stock.validateQty(p, d.qty_ordered);
       const ts = nowIso();
       const id = db.prepare(`INSERT INTO purchase_orders(reference, product_id, supplier_id, alert_id, qty_ordered, unit_cost_cents, expected_date, notes, created_by, created_at, updated_at)
@@ -111,6 +113,7 @@ module.exports = function purchasing(db, core, stock) {
     const d = parsePO(input);
     return tx(() => {
       const po = getPurchaseOrder(id);
+      if (!can(user, 'stock.cost')) d.unit_cost_cents = po.unit_cost_cents;
       if (!['aberto', 'parcial'].includes(po.status)) throw new ServiceError('Pedido concluído ou cancelado não pode ser alterado.', 409);
       const p = stock.requireProduct(po.product_id);
       d.qty_ordered = stock.validateQty(p, d.qty_ordered);
@@ -158,10 +161,17 @@ module.exports = function purchasing(db, core, stock) {
       const remaining = round(po.qty_ordered - po.qty_received);
       if (qty > remaining + EPS && input.allow_excess !== '1')
         throw new ServiceError(`Quantidade maior que o saldo pendente do pedido (${fmtQty(remaining)} ${po.unit_code}). Marque "aceitar excedente" se for o caso.`, 422);
-      const supplierId = Number(input.supplier_id) || po.supplier_id;
+      const inputSupplierId = Number(input.supplier_id) || null;
+      if (inputSupplierId && !db.prepare('SELECT 1 FROM suppliers WHERE id=?').get(inputSupplierId)) {
+        throw new ServiceError('Fornecedor inválido.', 422, { supplier_id: 'Fornecedor inválido.' });
+      }
+      const supplierId = inputSupplierId || po.supplier_id;
       const doc = str(input.document_ref, 80) || null;
       const receivedDate = str(input.received_date, 10);
-      const dateNote = receivedDate && /^\d{4}-\d{2}-\d{2}$/.test(receivedDate) ? ` em ${receivedDate.split('-').reverse().join('/')}` : '';
+      if (receivedDate && !isValidIsoDate(receivedDate)) {
+        throw new ServiceError('Data de recebimento inválida.', 422, { received_date: 'Data inválida.' });
+      }
+      const dateNote = receivedDate ? ` em ${receivedDate.split('-').reverse().join('/')}` : '';
       const movId = stock.applyMovement({
         productId: po.product_id, delta: qty, type: 'entrada', userId: user.id, purchaseOrderId: id, supplierId,
         documentRef: doc || po.reference,

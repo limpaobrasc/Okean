@@ -1,50 +1,106 @@
 <%- include('../partials/top') %>
 <div class="page-head">
   <div>
-    <div class="eyebrow"><%= p.category_name %> · <span class="mono"><%= p.sku %></span></div>
+    <div class="eyebrow"><a href="/estoque">Estoque</a> · <%= p.category_name %> · <span class="mono"><%= p.sku %></span></div>
     <h1><%= p.name %> <% if (p.archived) { %><span class="pill gray">Arquivado</span><% } else { %><%- stockPill(p) %><% } %></h1>
     <% if (p.description) { %><p><%= p.description %></p><% } %>
   </div>
   <div class="actions">
     <% if (can('stock.manage')) { %>
-      <a class="btn secondary" href="/estoque/<%= p.id %>/editar"><%- icon('edit') %>Editar</a>
-      <form method="post" action="/estoque/<%= p.id %>/arquivar" class="inline-form" data-confirm="<%= p.archived ? 'Reativar este produto?' : 'Arquivar este produto? Ele deixará de aparecer na lojinha; o histórico é mantido.' %>">
+      <a class="btn secondary" href="/estoque/<%= p.id %>/editar"><%- icon('edit') %>Editar cadastro</a>
+      <form method="post" action="/estoque/<%= p.id %>/arquivar" class="inline-form" data-confirm="<%= p.archived ? 'Reativar este produto no catálogo e no estoque?' : 'Arquivar este produto? Ele deixará de aparecer na lojinha, mantendo todo o histórico de movimentações.' %>">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="archive" value="<%= p.archived ? '0' : '1' %>">
-        <button class="btn <%= p.archived ? 'secondary' : 'danger' %>"><%= p.archived ? 'Reativar' : 'Arquivar' %></button>
+        <button class="btn <%= p.archived ? 'secondary' : 'danger' %>" type="submit"><%- icon('archive') %><%= p.archived ? 'Reativar' : 'Arquivar' %></button>
       </form>
     <% } %>
-    <% if (can('purchasing.manage') && !p.archived) { %><a class="btn secondary" href="/compras/pedidos/novo?produto=<%= p.id %>"><%- icon('purchasing') %>Pedido de compra</a><% } %>
+    <% if (can('purchasing.manage') && !p.archived) { %><a class="btn sand" href="/compras/pedidos/novo?produto=<%= p.id %>"><%- icon('purchasing') %>Pedido de compra</a><% } %>
   </div>
 </div>
 
 <section class="grid grid-4">
-  <div class="card kpi accent"><div class="label">Saldo atual</div><div class="value"><%= fmt.fmtQty(p.quantity) %></div><div class="hint"><%= p.unit_name %> (<%= p.unit_code %>)</div></div>
-  <div class="card kpi"><div class="label">Estoque mínimo</div><div class="value"><%= p.min_stock > 0 ? fmt.fmtQty(p.min_stock) : '—' %></div><div class="hint"><%= p.min_stock > 0 ? 'gera alerta ao atingir' : 'sem controle de reposição' %></div></div>
-  <div class="card kpi"><div class="label">Localização</div><div class="value"><%= p.location || '—' %></div><div class="hint">no almoxarifado</div></div>
-  <div class="card kpi"><div class="label">Valor em estoque</div><div class="value"><%= p.cost_cents === null ? '—' : fmt.fmtMoney(p.cost_cents * p.quantity) %></div><div class="hint"><%= p.cost_cents === null ? 'custo não informado' : `${fmt.fmtMoney(p.cost_cents)} por ${p.unit_code}` %></div></div>
+  <div class="card kpi <%= p.quantity <= 0 || (p.min_stock > 0 && p.quantity <= p.min_stock) ? 'alert' : 'accent' %>">
+    <div class="label">Saldo físico</div>
+    <div class="value"><%= fmt.fmtQty(p.quantity) %></div>
+    <div class="hint"><%= p.unit_name %> (<%= p.unit_code %>)</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Estoque mínimo</div>
+    <div class="value"><%= p.min_stock > 0 ? fmt.fmtQty(p.min_stock) : '—' %></div>
+    <div class="hint"><%= p.min_stock > 0 ? 'gera alerta automático ao atingir' : 'sem controle automático' %></div>
+  </div>
+  <div class="card kpi">
+    <div class="label">Localização</div>
+    <div class="value" style="font-size:var(--t-lg)"><%= p.location || '—' %></div>
+    <div class="hint">endereço no almoxarifado</div>
+  </div>
+  <% if (can('stock.cost')) { %>
+  <div class="card kpi">
+    <div class="label">Valor em estoque</div>
+    <div class="value"><%= p.cost_cents === null ? '—' : fmt.fmtMoney(Math.round(p.cost_cents * p.quantity)) %></div>
+    <div class="hint"><%= p.cost_cents === null ? 'custo não informado' : `${fmt.fmtMoney(p.cost_cents)} por ${p.unit_code}` %></div>
+  </div>
+  <% } else { %>
+  <div class="card kpi">
+    <div class="label">Fornecedor preferencial</div>
+    <div class="value" style="font-size:var(--t-lg)"><%= p.supplier_name || '—' %></div>
+    <div class="hint"><%= p.lead_time_days != null ? `prazo estimado: ${p.lead_time_days} dia(s)` : 'prazo não informado' %></div>
+  </div>
+  <% } %>
 </section>
 
 <div class="split mt">
   <div class="stack">
     <% if (can('stock.manage') && !p.archived) { %>
     <section class="card" id="movimentar">
-      <h2>Movimentar estoque</h2>
+      <h2>Registrar movimentação manual</h2>
+      <p class="muted">Entradas somam ao saldo; saídas subtraem (com bloqueio de saldo negativo); ajustes definem o novo saldo contado e exigem justificativa.</p>
       <form method="post" action="/estoque/<%= p.id %>/movimentar" data-movement-form novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <% const o = old || {}; %>
         <div class="form-grid">
-          <div class="field"><label for="kind" class="req">Tipo</label>
+          <div class="field">
+            <label for="kind" class="req">Tipo de operação</label>
             <select id="kind" name="kind">
-              <% for (const [k, l] of [['entrada', 'Entrada (recebimento avulso)'], ['saida', 'Saída manual'], ['ajuste', 'Ajuste de inventário'], ['transferencia', 'Transferência de localização']]) { %><option value="<%= k %>" <%= o.kind === k ? 'selected' : '' %>><%= l %></option><% } %>
-            </select></div>
-          <div class="field <%= errors.quantity ? 'has-error' : '' %>" data-kinds="entrada saida"><label for="quantity" class="req">Quantidade (<%= p.unit_code %>)</label><input id="quantity" name="quantity" type="number" min="0" step="<%= p.allows_fraction ? '0.001' : '1' %>" value="<%= o.quantity || '' %>" inputmode="decimal"></div>
-          <div class="field <%= errors.new_quantity ? 'has-error' : '' %>" data-kinds="ajuste"><label for="new_quantity" class="req">Saldo contado (<%= p.unit_code %>)</label><input id="new_quantity" name="new_quantity" type="number" min="0" step="<%= p.allows_fraction ? '0.001' : '1' %>" value="<%= o.new_quantity || '' %>" inputmode="decimal"><span class="help">Saldo atual no sistema: <%= fmt.fmtQty(p.quantity) %>. A diferença será lançada como ajuste.</span><% if (errors.new_quantity) { %><span class="err"><%= errors.new_quantity %></span><% } %></div>
-          <div class="field" data-kinds="entrada"><label for="m_supplier">Fornecedor</label><select id="m_supplier" name="supplier_id"><option value="">—</option><% for (const s of suppliers) { if (!s.active) continue; %><option value="<%= s.id %>" <%= String(p.supplier_id) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% } %></select></div>
-          <div class="field <%= errors.to_location ? 'has-error' : '' %>" data-kinds="transferencia"><label for="to_location" class="req">Nova localização</label><input id="to_location" name="to_location" type="text" maxlength="60" value="<%= o.to_location || '' %>"><span class="help">Atual: <%= p.location || '—' %>. Todo o saldo passa para o novo local.</span></div>
-          <div class="field" data-kinds="entrada saida ajuste transferencia"><label for="document_ref">Documento (NF, OS…)</label><input id="document_ref" name="document_ref" type="text" maxlength="80" value="<%= o.document_ref || '' %>"></div>
-          <div class="field full <%= errors.reason ? 'has-error' : '' %>"><label for="reason" data-reason-label>Observação / justificativa</label><textarea id="reason" name="reason" maxlength="500"><%= o.reason || '' %></textarea><span class="help">Obrigatória para saídas manuais e ajustes.</span><% if (errors.reason) { %><span class="err"><%= errors.reason %></span><% } %></div>
+              <% for (const [k, l] of [['entrada', 'Entrada (recebimento avulso)'], ['saida', 'Saída manual'], ['ajuste', 'Ajuste de inventário'], ['transferencia', 'Transferência de localização']]) { %>
+                <option value="<%= k %>" <%= o.kind === k ? 'selected' : '' %>><%= l %></option>
+              <% } %>
+            </select>
+          </div>
+          <div class="field <%= errors.quantity ? 'has-error' : '' %>" data-kinds="entrada saida">
+            <label for="quantity" class="req">Quantidade (<%= p.unit_code %>)</label>
+            <input id="quantity" name="quantity" type="number" min="0" step="<%= p.allows_fraction ? '0.001' : '1' %>" value="<%= o.quantity || '' %>" inputmode="decimal">
+            <% if (errors.quantity) { %><span class="err"><%= errors.quantity %></span><% } %>
+          </div>
+          <div class="field <%= errors.new_quantity ? 'has-error' : '' %>" data-kinds="ajuste">
+            <label for="new_quantity" class="req">Saldo contado (<%= p.unit_code %>)</label>
+            <input id="new_quantity" name="new_quantity" type="number" min="0" step="<%= p.allows_fraction ? '0.001' : '1' %>" value="<%= o.new_quantity || '' %>" inputmode="decimal">
+            <span class="help">Saldo atual no sistema: <%= fmt.fmtQty(p.quantity) %> <%= p.unit_code %>. A diferença será lançada como ajuste.</span>
+            <% if (errors.new_quantity) { %><span class="err"><%= errors.new_quantity %></span><% } %>
+          </div>
+          <div class="field" data-kinds="entrada">
+            <label for="m_supplier">Fornecedor</label>
+            <select id="m_supplier" name="supplier_id"><option value="">—</option>
+              <% for (const s of suppliers) { if (!s.active) continue; %><option value="<%= s.id %>" <%= String(p.supplier_id) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% } %>
+            </select>
+          </div>
+          <div class="field <%= errors.to_location ? 'has-error' : '' %>" data-kinds="transferencia">
+            <label for="to_location" class="req">Nova localização</label>
+            <input id="to_location" name="to_location" type="text" maxlength="60" value="<%= o.to_location || '' %>" placeholder="Ex.: B-02-01">
+            <span class="help">Atual: <%= p.location || '—' %>. Todo o saldo passa para o novo endereço.</span>
+            <% if (errors.to_location) { %><span class="err"><%= errors.to_location %></span><% } %>
+          </div>
+          <div class="field" data-kinds="entrada saida ajuste transferencia">
+            <label for="document_ref">Documento (NF, OS…)</label>
+            <input id="document_ref" name="document_ref" type="text" maxlength="80" value="<%= o.document_ref || '' %>" placeholder="Ex.: NF 48210">
+          </div>
+          <div class="field full <%= errors.reason ? 'has-error' : '' %>">
+            <label for="reason" data-reason-label>Observação / justificativa</label>
+            <textarea id="reason" name="reason" maxlength="500" placeholder="Obrigatória para saídas manuais e ajustes de inventário"><%= o.reason || '' %></textarea>
+            <span class="help">Obrigatória para saídas manuais e ajustes de inventário.</span>
+            <% if (errors.reason) { %><span class="err"><%= errors.reason %></span><% } %>
+          </div>
         </div>
-        <div class="form-actions"><button class="btn">Registrar movimentação</button></div>
+        <div class="form-actions"><button class="btn sand" type="submit"><%- icon('check') %>Registrar movimentação</button></div>
       </form>
     </section>
     <% } %>
@@ -58,7 +114,7 @@
 
   <div class="stack">
     <section class="card">
-      <h2>Cadastro</h2>
+      <h2>Dados cadastrais</h2>
       <dl class="dl">
         <dt>Fornecedor</dt><dd><%= p.supplier_name || '—' %></dd>
         <dt>Lote de compra</dt><dd><%= p.reorder_qty ? `${fmt.fmtQty(p.reorder_qty)} ${p.unit_code}` : 'automático' %></dd>
@@ -67,18 +123,35 @@
         <dt>Atualizado em</dt><dd><%= fmt.fmtDateTime(p.updated_at) %></dd>
       </dl>
     </section>
+
     <section class="card">
       <h2>Pedidos aguardando análise</h2>
-      <% if (!reserved.length) { %><p class="muted">Nenhum pedido pendente com este item.</p><% } else { %>
-        <ul class="timeline"><% for (const r of reserved) { %><li><a href="/solicitacoes/<%= r.id %>"><%= r.code %></a> · <%= fmt.fmtQty(r.qty_requested) %> <%= p.unit_code %> <%- pill('request', r.status) %></li><% } %></ul>
-        <p class="muted">Total pendente: <strong><%= fmt.fmtQty(reserved.reduce((a, r) => a + r.qty_requested, 0)) %> <%= p.unit_code %></strong></p>
+      <% if (!reserved.length) { %>
+        <p class="muted">Nenhum pedido pendente com este item.</p>
+      <% } else { %>
+        <ul class="timeline">
+          <% for (const r of reserved) { %>
+            <li>
+              <% if (can('requests.manage')) { %><a href="/solicitacoes/<%= r.id %>"><strong><%= r.code %></strong></a><% } else { %><strong class="mono"><%= r.code %></strong><% } %>
+              · <%= fmt.fmtQty(r.qty_requested) %> <%= p.unit_code %> <%- pill('request', r.status) %>
+            </li>
+          <% } %>
+        </ul>
+        <p class="muted mt">Total pendente: <strong><%= fmt.fmtQty(reserved.reduce((a, r) => a + r.qty_requested, 0)) %> <%= p.unit_code %></strong></p>
       <% } %>
     </section>
+
     <% if (can('purchasing.view')) { %>
     <section class="card">
       <h2>Alertas de reposição</h2>
-      <% if (!alerts.length) { %><p class="muted">Nenhum alerta registrado.</p><% } else { %>
-        <ul class="timeline"><% for (const a of alerts) { %><li><a href="/compras/alertas/<%= a.id %>">Alerta #<%= a.id %></a> <%- pill('alert', a.status) %><time><%= fmt.fmtDateTime(a.created_at) %></time></li><% } %></ul>
+      <% if (!alerts.length) { %>
+        <p class="muted">Nenhum alerta registrado para este item.</p>
+      <% } else { %>
+        <ul class="timeline">
+          <% for (const a of alerts) { %>
+            <li><a href="/compras/alertas/<%= a.id %>"><strong>Alerta #<%= a.id %></strong></a> <%- pill('alert', a.status) %><time><%= fmt.fmtDateTime(a.created_at) %></time></li>
+          <% } %>
+        </ul>
       <% } %>
     </section>
     <% } %>

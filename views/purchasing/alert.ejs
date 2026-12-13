@@ -1,15 +1,30 @@
 <%- include('../partials/top') %>
 <% const open = ['aberto', 'em_cotacao', 'pedido_realizado'].includes(a.status); %>
 <div class="page-head">
-  <div><div class="eyebrow"><a href="/compras/alertas">Reposição</a> · Alerta #<%= a.id %></div>
+  <div>
+    <div class="eyebrow"><a href="/compras/alertas">Reposição</a> · Alerta #<%= a.id %></div>
     <h1><%= a.product_name %> <%- pill('alert', a.status) %></h1>
-    <p>Aberto em <%= fmt.fmtDateTime(a.created_at) %> · atualizado em <%= fmt.fmtDateTime(a.updated_at) %></p></div>
+    <p>Aberto em <%= fmt.fmtDateTime(a.created_at) %> · última atualização em <%= fmt.fmtDateTime(a.updated_at) %></p>
+  </div>
+  <div class="actions"><a class="btn secondary" href="/estoque/<%= a.product_id %>">Ver ficha no estoque</a></div>
 </div>
+
+<ol class="flow-steps" aria-label="Ciclo do alerta de reposição">
+  <li class="<%= a.status !== 'aberto' ? 'done' : 'current' %>"><span class="step-num"><%= a.status !== 'aberto' ? '✓' : '1' %></span>Alerta aberto</li>
+  <% if (a.status === 'encerrado') { %>
+    <li class="terminated"><span class="step-num">✕</span>Encerrado manualmente</li>
+  <% } else { %>
+    <li class="<%= ['pedido_realizado','recebido'].includes(a.status) ? 'done' : a.status === 'em_cotacao' ? 'current' : '' %>"><span class="step-num"><%= ['pedido_realizado','recebido'].includes(a.status) ? '✓' : '2' %></span>Em cotação</li>
+    <li class="<%= a.status === 'recebido' ? 'done' : a.status === 'pedido_realizado' ? 'current' : '' %>"><span class="step-num"><%= a.status === 'recebido' ? '✓' : '3' %></span>Pedido emitido</li>
+    <li class="<%= a.status === 'recebido' ? 'done' : '' %>"><span class="step-num"><%= a.status === 'recebido' ? '✓' : '4' %></span>Estoque recomposto</li>
+  <% } %>
+</ol>
+
 <section class="grid grid-4">
-  <div class="card kpi accent"><div class="label">Saldo atual</div><div class="value"><%= fmt.fmtQty(a.current_qty) %></div><div class="hint"><%= a.unit_code %> · no alerta: <%= fmt.fmtQty(a.balance_at_creation) %></div></div>
+  <div class="card kpi <%= a.current_qty <= a.min_stock ? 'alert' : 'accent' %>"><div class="label">Saldo atual</div><div class="value"><%= fmt.fmtQty(a.current_qty) %></div><div class="hint"><%= a.unit_code %> · no disparo: <%= fmt.fmtQty(a.balance_at_creation) %></div></div>
   <div class="card kpi"><div class="label">Estoque mínimo</div><div class="value"><%= fmt.fmtQty(a.min_stock) %></div><div class="hint"><%= a.unit_code %></div></div>
   <div class="card kpi"><div class="label">Sugestão de compra</div><div class="value"><%= fmt.fmtQty(a.suggested_qty) %></div><div class="hint"><%= a.unit_code %></div></div>
-  <div class="card kpi"><div class="label">Fornecedor cadastrado</div><div class="value sm"><%= a.supplier_name || '—' %></div><div class="hint"><%= a.supplier_name ? 'sugerido no pedido' : 'não cadastrado no produto' %></div></div>
+  <div class="card kpi"><div class="label">Fornecedor preferencial</div><div class="value sm"><%= a.supplier_name || '—' %></div><div class="hint"><%= a.supplier_name ? 'sugerido no pedido' : 'não cadastrado no produto' %></div></div>
 </section>
 
 <div class="split mt">
@@ -17,42 +32,62 @@
     <% if (can('purchasing.manage') && open && a.status !== 'pedido_realizado') { %>
     <section class="card">
       <h2>Registrar pedido de compra</h2>
+      <p class="muted">Ao salvar, o alerta passa automaticamente para <em>Pedido de compra realizado</em> e aguarda o recebimento físico.</p>
       <form method="post" action="/compras/pedidos" novalidate>
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="alert_id" value="<%= a.id %>">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="alert_id" value="<%= a.id %>">
         <%- include('po_fields', { po: { qty_ordered: a.suggested_qty, supplier_id: a.supplier_id }, unit: a.unit_code }) %>
-        <div class="form-actions"><button class="btn"><%- icon('check') %>Registrar pedido de compra</button></div>
+        <div class="form-actions"><button class="btn sand" type="submit"><%- icon('check') %>Registrar pedido de compra</button></div>
       </form>
     </section>
     <% } %>
+
     <section class="card">
       <h2>Pedidos de compra vinculados</h2>
-      <% if (!a.orders.length) { %><p class="muted">Nenhum pedido de compra registrado para este alerta.</p><% } else { %>
+      <% if (!a.orders.length) { %>
+        <p class="muted">Nenhum pedido de compra registrado para este alerta até o momento.</p>
+      <% } else { %>
       <div class="table-wrap"><table class="responsive">
         <thead><tr><th>Referência</th><th>Fornecedor</th><th class="num">Pedido</th><th class="num">Recebido</th><th>Previsão</th><th>Status</th></tr></thead>
         <tbody><% for (const po of a.orders) { %>
-          <tr><td data-label="Referência"><a href="/compras/pedidos/<%= po.id %>"><%= po.reference %></a></td><td data-label="Fornecedor"><%= po.supplier_name || '—' %></td>
-            <td class="num" data-label="Pedido"><%= fmt.fmtQty(po.qty_ordered) %></td><td class="num" data-label="Recebido"><%= fmt.fmtQty(po.qty_received) %></td>
-            <td data-label="Previsão"><%= po.expected_date ? po.expected_date.split('-').reverse().join('/') : '—' %></td><td data-label="Status"><%- pill('po', po.status) %></td></tr>
+          <tr>
+            <td data-label="Referência"><a href="/compras/pedidos/<%= po.id %>"><strong><%= po.reference %></strong></a></td>
+            <td data-label="Fornecedor"><%= po.supplier_name || '—' %></td>
+            <td class="num" data-label="Pedido"><%= fmt.fmtQty(po.qty_ordered) %> <%= a.unit_code %></td>
+            <td class="num" data-label="Recebido"><%= fmt.fmtQty(po.qty_received) %> <%= a.unit_code %></td>
+            <td data-label="Previsão"><%= po.expected_date ? po.expected_date.split('-').reverse().join('/') : '—' %></td>
+            <td data-label="Status"><%- pill('po', po.status) %></td>
+          </tr>
         <% } %></tbody>
       </table></div>
       <% } %>
     </section>
   </div>
+
   <div class="stack">
     <% if (can('purchasing.manage') && transitions.length) { %>
     <section class="card">
-      <h2>Atualizar status</h2>
+      <h2>Atualizar status do alerta</h2>
       <form method="post" action="/compras/alertas/<%= a.id %>/status" class="stack" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <div class="field"><label for="status">Novo status</label><select id="status" name="status"><% for (const t of transitions) { %><option value="<%= t %>"><%= ALERT_STATUS[t] %></option><% } %></select>
-          <span class="help">“Pedido de compra realizado” é definido ao registrar o pedido; “Recebido”, ao lançar a entrada.</span></div>
-        <div class="field"><label for="notes">Observação</label><textarea id="notes" name="notes" maxlength="1000"><%= a.notes || '' %></textarea></div>
-        <div class="form-actions"><button class="btn secondary">Salvar</button></div>
+        <div class="field">
+          <label for="status">Novo status</label>
+          <select id="status" name="status">
+            <% for (const t of transitions) { %><option value="<%= t %>"><%= ALERT_STATUS[t] %></option><% } %>
+          </select>
+          <span class="help">“Pedido de compra realizado” é definido ao emitir o pedido; “Concluído”, ao lançar a entrada que recompõe o saldo acima do mínimo.</span>
+        </div>
+        <div class="field"><label for="notes">Observação / justificativa</label><textarea id="notes" name="notes" maxlength="1000" placeholder="Informe detalhes da cotação ou o motivo caso o alerta seja ignorado"><%= a.notes || '' %></textarea></div>
+        <div class="form-actions"><button class="btn secondary" type="submit">Salvar status</button></div>
       </form>
     </section>
     <% } %>
-    <section class="card"><h2>Observações</h2><p><%= a.notes || '—' %></p>
-      <p class="muted">Enquanto este alerta estiver em aberto, nenhum alerta duplicado é criado para o mesmo produto.</p></section>
+
+    <section class="card">
+      <h2>Observações</h2>
+      <p><%= a.notes || '—' %></p>
+      <p class="muted mt">Enquanto este alerta estiver em aberto, o sistema bloqueia a criação de alertas duplicados para o mesmo produto.</p>
+    </section>
   </div>
 </div>
 <%- include('../partials/bottom') %>

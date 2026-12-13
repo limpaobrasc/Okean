@@ -2,48 +2,77 @@
 <div class="page-head">
   <div>
     <div class="eyebrow">Almoxarifado</div>
-    <h1>Estoque</h1>
-    <p>Cadastro de produtos, saldos, estoque mínimo e localização.</p>
+    <h1>Controle de estoque</h1>
+    <p>Consulte saldos físicos, pontos de reposição, localização nas prateleiras e situação de cada item.</p>
   </div>
   <div class="actions">
-    <a class="btn secondary" href="/estoque/movimentacoes">Movimentações</a>
-    <% if (can('reports.view')) { %><a class="btn secondary" href="/relatorios?tipo=estoque&<%= new URLSearchParams(query).toString() %>"><%- icon('download') %>Exportar</a><% } %>
-    <% if (can('stock.manage')) { %><a class="btn" href="/estoque/novo"><%- icon('plus') %>Novo produto</a><% } %>
+    <a class="btn secondary" href="/estoque/movimentacoes"><%- icon('clock') %>Movimentações</a>
+    <% if (can('reports.view')) { %><a class="btn secondary" href="/relatorios?tipo=estoque&<%= new URLSearchParams(query).toString() %>"><%- icon('download') %>Relatório / exportar</a><% } %>
+    <% if (can('stock.manage')) { %><a class="btn sand" href="/estoque/novo"><%- icon('plus') %>Novo produto</a><% } %>
   </div>
 </div>
 
+<div class="quick-chips" role="navigation" aria-label="Filtro rápido de situação">
+  <% for (const [k, l] of [['', 'Todos os ativos'], ['critico', 'No mínimo ou zerado'], ['baixo', 'Baixo estoque'], ['zerado', 'Indisponível'], ['ok', 'Estoque normal']]) { const active = !query.arquivados && (query.situacao || '') === k; %>
+    <a class="chip" href="<%= urlWith({ situacao: k, arquivados: '', page: 1 }) %>" <%- active ? 'aria-current="true"' : '' %>><%= l %></a>
+  <% } %>
+  <a class="chip" href="<%= urlWith({ situacao: '', arquivados: '1', page: 1 }) %>" <%- query.arquivados === '1' ? 'aria-current="true"' : '' %>>Incluir arquivados</a>
+</div>
+
 <form class="filters" method="get" action="/estoque" role="search">
-  <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Nome, SKU, descrição ou localização"></div>
-  <div class="field"><label for="categoria">Categoria</label><select id="categoria" name="categoria" data-autosubmit><option value="">Todas</option><% for (const c of categories) { %><option value="<%= c.id %>" <%= String(query.categoria) === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% } %></select></div>
-  <div class="field"><label for="situacao">Situação</label><select id="situacao" name="situacao" data-autosubmit>
-    <% for (const [k, l] of [['', 'Todas'], ['critico', 'No mínimo ou zerado'], ['baixo', 'Baixo estoque'], ['zerado', 'Indisponível'], ['ok', 'Normal']]) { %><option value="<%= k %>" <%= (query.situacao || '') === k ? 'selected' : '' %>><%= l %></option><% } %>
-  </select></div>
-  <div class="field"><label for="fornecedor">Fornecedor</label><select id="fornecedor" name="fornecedor" data-autosubmit><option value="">Todos</option><% for (const s of suppliers) { %><option value="<%= s.id %>" <%= String(query.fornecedor) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% } %></select></div>
+  <div class="field grow"><label for="q">Buscar produto</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Nome, SKU, descrição ou localização"></div>
+  <div class="field"><label for="categoria">Categoria</label>
+    <select id="categoria" name="categoria" data-autosubmit><option value="">Todas</option>
+      <% for (const c of categories) { %><option value="<%= c.id %>" <%= String(query.categoria) === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% } %>
+    </select>
+  </div>
+  <div class="field"><label for="situacao">Situação</label>
+    <select id="situacao" name="situacao" data-autosubmit>
+      <% for (const [k, l] of [['', 'Todas'], ['critico', 'No mínimo ou zerado'], ['baixo', 'Baixo estoque'], ['zerado', 'Indisponível'], ['ok', 'Normal']]) { %>
+        <option value="<%= k %>" <%= (query.situacao || '') === k ? 'selected' : '' %>><%= l %></option>
+      <% } %>
+    </select>
+  </div>
+  <div class="field"><label for="fornecedor">Fornecedor</label>
+    <select id="fornecedor" name="fornecedor" data-autosubmit><option value="">Todos</option>
+      <% for (const s of suppliers) { %><option value="<%= s.id %>" <%= String(query.fornecedor) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% } %>
+    </select>
+  </div>
   <label class="check"><input type="checkbox" name="arquivados" value="1" <%= query.arquivados === '1' ? 'checked' : '' %> data-autosubmit> Arquivados</label>
-  <div class="btns"><button class="btn">Filtrar</button></div>
+  <div class="btns">
+    <button class="btn" type="submit"><%- icon('search') %>Filtrar</button>
+    <% if (query.q || query.categoria || query.situacao || query.fornecedor || query.arquivados) { %><a class="btn ghost" href="/estoque">Limpar</a><% } %>
+  </div>
 </form>
 
 <% if (!list.rows.length) { %>
-  <div class="card"><%- include('../partials/empty', { heading: 'Nenhum produto encontrado', text: query.q || query.categoria || query.situacao ? 'Ajuste os filtros da busca.' : 'Cadastre o primeiro produto do almoxarifado.', href: can('stock.manage') ? '/estoque/novo' : '', linkText: 'Cadastrar produto', ic: 'stock' }) %></div>
+  <div class="card"><%- include('../partials/empty', { heading: 'Nenhum produto encontrado', text: query.q || query.categoria || query.situacao ? 'Ajuste os filtros aplicados.' : 'Cadastre o primeiro produto do almoxarifado.', href: can('stock.manage') ? '/estoque/novo' : '', linkText: 'Cadastrar produto', ic: 'stock' }) %></div>
 <% } else { %>
 <div class="table-wrap">
   <table class="responsive">
     <thead><tr>
-      <%- sortTh(list, 'codigo', 'SKU') %><%- sortTh(list, 'nome', 'Produto') %><%- sortTh(list, 'categoria', 'Categoria') %><%- sortTh(list, 'local', 'Local') %>
-      <%- sortTh(list, 'saldo', 'Saldo', 'num') %><%- sortTh(list, 'minimo', 'Mínimo', 'num') %><%- sortTh(list, 'cobertura', 'Situação') %>
+      <%- sortTh(list, 'codigo', 'SKU') %>
+      <%- sortTh(list, 'nome', 'Produto') %>
+      <%- sortTh(list, 'categoria', 'Categoria') %>
+      <%- sortTh(list, 'local', 'Localização') %>
+      <%- sortTh(list, 'saldo', 'Saldo', 'num') %>
+      <%- sortTh(list, 'minimo', 'Mínimo', 'num') %>
+      <%- sortTh(list, 'cobertura', 'Situação') %>
       <% if (can('stock.cost')) { %><th class="num">Custo unit.</th><% } %>
+      <th class="right">Ação</th>
     </tr></thead>
     <tbody>
-    <% for (const p of list.rows) { %>
+    <% for (const p of list.rows) { const low = !p.archived && p.min_stock > 0 && p.quantity <= p.min_stock; %>
       <tr>
-        <td data-label="SKU" class="mono"><%= p.sku %></td>
+        <td data-label="SKU" class="mono"><a href="/estoque/<%= p.id %>"><%= p.sku %></a></td>
         <td data-label="Produto"><a href="/estoque/<%= p.id %>"><strong><%= p.name %></strong></a><span class="sub"><%= p.supplier_name || 'Sem fornecedor' %></span></td>
         <td data-label="Categoria"><%= p.category_name %></td>
-        <td data-label="Local"><%= p.location || '—' %></td>
-        <td class="num" data-label="Saldo"><strong><%= fmt.fmtQty(p.quantity) %></strong> <%= p.unit_code %></td>
-        <td class="num" data-label="Mínimo"><%= p.min_stock > 0 ? fmt.fmtQty(p.min_stock) : '—' %></td>
+        <td data-label="Localização"><%= p.location || '—' %></td>
+        <td class="num" data-label="Saldo"><strong class="<%= p.quantity <= 0 ? 'neg' : low ? 'warn-txt' : '' %>"><%= fmt.fmtQty(p.quantity) %></strong> <%= p.unit_code %></td>
+        <td class="num" data-label="Mínimo"><%= p.min_stock > 0 ? `${fmt.fmtQty(p.min_stock)} ${p.unit_code}` : '—' %></td>
         <td data-label="Situação"><% if (p.archived) { %><span class="pill gray">Arquivado</span><% } else { %><%- stockPill(p) %><% if (p.alert_status) { %> <%- pill('alert', p.alert_status) %><% } %><% } %></td>
         <% if (can('stock.cost')) { %><td class="num" data-label="Custo unit."><%= fmt.fmtMoney(p.cost_cents) %></td><% } %>
+        <td class="right" data-label="Ação"><a class="btn secondary sm" href="/estoque/<%= p.id %>">Ficha</a></td>
       </tr>
     <% } %>
     </tbody>

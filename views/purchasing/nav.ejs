@@ -1,11 +1,15 @@
 <div class="page-head">
-  <div><div class="eyebrow">Suprimentos</div><h1>Reposição e compras</h1><p>Alertas de estoque mínimo, pedidos de compra e recebimento de mercadorias.</p></div>
+  <div>
+    <div class="eyebrow">Suprimentos</div>
+    <h1>Reposição e compras</h1>
+    <p>Alertas automáticos de estoque mínimo, ordens de compra e conferência de recebimento no almoxarifado.</p>
+  </div>
   <div class="actions">
     <% if (can('reports.view')) { %><a class="btn secondary" href="/relatorios?tipo=reposicao"><%- icon('download') %>Relatório de reposição</a><% } %>
-    <% if (can('purchasing.manage')) { %><a class="btn" href="/compras/pedidos/novo"><%- icon('plus') %>Novo pedido de compra</a><% } %>
+    <% if (can('purchasing.manage')) { %><a class="btn sand" href="/compras/pedidos/novo"><%- icon('plus') %>Novo pedido de compra</a><% } %>
   </div>
 </div>
-<nav class="tabs" aria-label="Seções">
-  <a href="/compras/alertas" <%- path.startsWith('/compras/alertas') ? 'aria-current="page"' : '' %>>Alertas de reposição</a>
+<nav class="tabs" aria-label="Módulos de reposição e compras">
+  <a href="/compras/alertas" <%- path.startsWith('/compras/alertas') ? 'aria-current="page"' : '' %>>Alertas de reposição<span class="n"><%= navCounts.alerts %></span></a>
   <a href="/compras/pedidos" <%- path.startsWith('/compras/pedidos') ? 'aria-current="page"' : '' %>>Pedidos de compra</a>
 </nav>

@@ -1,16 +1,60 @@
 <%- include('../partials/top') %>
-<% const v = old || u || { active: 1 }; const isNew = !u; %>
-<div class="page-head"><div><div class="eyebrow"><a href="/admin/usuarios">Usuários</a></div><h1><%= isNew ? 'Novo usuário' : u.name %></h1></div></div>
+<%
+  const hasOld = old && Object.keys(old).length > 0;
+  const v = hasOld ? old : (u || { active: 1 });
+  const isNew = !u;
+%>
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="/admin/usuarios">Usuários</a> · Cadastro</div>
+    <h1><%= isNew ? 'Novo usuário' : u.name %></h1>
+    <p><%= isNew ? 'Crie uma conta corporativa e atribua o perfil adequado à função.' : 'Atualize permissões, setor, situação cadastral ou redefina a senha de acesso.' %></p>
+  </div>
+</div>
+
 <form method="post" action="<%= isNew ? '/admin/usuarios/novo' : `/admin/usuarios/${u.id}` %>" class="card" novalidate autocomplete="off">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="form-grid">
-    <div class="field <%= errors.name ? 'has-error' : '' %>"><label for="name" class="req">Nome</label><input id="name" name="name" type="text" maxlength="100" required value="<%= v.name || '' %>"><% if (errors.name) { %><span class="err"><%= errors.name %></span><% } %></div>
-    <div class="field <%= errors.email ? 'has-error' : '' %>"><label for="email" class="req">E-mail</label><input id="email" name="email" type="email" maxlength="200" required value="<%= v.email || '' %>"><% if (errors.email) { %><span class="err"><%= errors.email %></span><% } %></div>
-    <div class="field <%= errors.role ? 'has-error' : '' %>"><label for="role" class="req">Perfil</label><select id="role" name="role" required><% for (const [k, l] of Object.entries(ROLES)) { %><option value="<%= k %>" <%= v.role === k ? 'selected' : '' %>><%= l %></option><% } %></select><% if (errors.role) { %><span class="err"><%= errors.role %></span><% } %></div>
-    <div class="field"><label for="department">Setor</label><input id="department" name="department" type="text" maxlength="80" value="<%= v.department || '' %>"></div>
-    <div class="field <%= errors.password ? 'has-error' : '' %>"><label for="password" class="<%= isNew ? 'req' : '' %>"><%= isNew ? 'Senha inicial' : 'Redefinir senha' %></label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10"><span class="help"><%= isNew ? 'Mínimo 10 caracteres com letras e números. Entregue ao usuário por canal seguro.' : 'Deixe em branco para manter. Ao redefinir, as sessões abertas do usuário são encerradas.' %></span><% if (errors.password) { %><span class="err"><%= errors.password %></span><% } %></div>
-    <% if (!isNew) { %><div class="field"><span class="label-text">Situação</span><label class="check"><input type="checkbox" name="active" value="1" <%= String(v.active) === '1' ? 'checked' : '' %>> Usuário ativo (pode entrar no sistema)</label></div><% } %>
+    <div class="field <%= errors.name ? 'has-error' : '' %>">
+      <label for="name" class="req">Nome completo</label>
+      <input id="name" name="name" type="text" maxlength="100" required value="<%= v.name || '' %>">
+      <% if (errors.name) { %><span class="err"><%= errors.name %></span><% } %>
+    </div>
+    <div class="field <%= errors.email ? 'has-error' : '' %>">
+      <label for="email" class="req">E-mail corporativo</label>
+      <input id="email" name="email" type="email" maxlength="200" required value="<%= v.email || '' %>">
+      <% if (errors.email) { %><span class="err"><%= errors.email %></span><% } %>
+    </div>
+    <div class="field <%= errors.role ? 'has-error' : '' %>">
+      <label for="role" class="req">Perfil de acesso</label>
+      <select id="role" name="role" required>
+        <% for (const [k, l] of Object.entries(ROLES)) { %><option value="<%= k %>" <%= v.role === k ? 'selected' : '' %>><%= l %></option><% } %>
+      </select>
+      <% if (errors.role) { %><span class="err"><%= errors.role %></span><% } %>
+    </div>
+    <div class="field">
+      <label for="department">Setor / área</label>
+      <input id="department" name="department" type="text" maxlength="80" value="<%= v.department || '' %>" placeholder="Ex.: Montagem mecânica, Elétrica, Laminados">
+    </div>
+    <div class="field <%= errors.password ? 'has-error' : '' %>">
+      <label for="password" class="<%= isNew ? 'req' : '' %>"><%= isNew ? 'Senha inicial' : 'Redefinir senha' %></label>
+      <div class="pw-wrap">
+        <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="72" <%= isNew ? 'required' : '' %>>
+        <button type="button" class="pw-toggle" data-toggle-pw="password" aria-pressed="false">Mostrar</button>
+      </div>
+      <span class="help"><%= isNew ? 'Entre 10 e 72 caracteres com letras e números. Entregue ao colaborador por canal seguro.' : 'Deixe em branco para manter a senha atual. Ao redefinir, as sessões abertas do usuário são encerradas.' %></span>
+      <% if (errors.password) { %><span class="err"><%= errors.password %></span><% } %>
+    </div>
+    <% if (!isNew) { %>
+    <div class="field">
+      <span class="label-text">Situação da conta</span>
+      <label class="check"><input type="checkbox" name="active" value="1" <%= String(v.active) === '1' ? 'checked' : '' %>> Usuário ativo (desmarcar bloqueia login e encerra sessões abertas)</label>
+    </div>
+    <% } %>
   </div>
-  <div class="form-actions"><a class="btn ghost" href="/admin/usuarios">Cancelar</a><button class="btn"><%- icon('check') %><%= isNew ? 'Criar usuário' : 'Salvar' %></button></div>
+  <div class="form-actions">
+    <a class="btn ghost" href="/admin/usuarios">Cancelar</a>
+    <button class="btn sand" type="submit"><%- icon('check') %><%= isNew ? 'Criar usuário' : 'Salvar alterações' %></button>
+  </div>
 </form>
 <%- include('../partials/bottom') %>

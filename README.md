@@ -120,45 +120,49 @@ Com `NODE_ENV=production`, o servidor **se recusa a iniciar** se existirem usuá
 
 | Item | Situação |
 |---|---|
-| **E-mail** | A estrutura está pronta (`src/services/mailer.js`, com nodemailer). Só envia com `SMTP_HOST` e `MAIL_FROM` definidos **e** a opção ligada em *Administração > Configurações*. Sem isso, **nada é enviado nem simulado**, e cada notificação registra o status de e-mail "não configurado". O envio real não foi testado contra um servidor SMTP. |
+| **E-mail** | A estrutura está pronta (`src/services/mailer.js`, com nodemailer). Só envia com `SMTP_HOST` definido no ambiente (usando `SMTP_FROM` como remetente). Sem `SMTP_HOST`, **nada é enviado nem simulado**, e cada notificação registra o status `skipped` ("SMTP não configurado"). O envio real depende de um servidor SMTP acessível na rede. |
 | **Integração com ERP/sistema de compras** | Não implementada. Pedidos de compra e recebimentos são registrados manualmente no sistema. |
 | **Logotipo oficial da OKEAN** | O sistema usa uma marca própria. Para usar o logotipo oficial, substitua `public/img/logo-mark.svg` pelo arquivo autorizado. |
-| **HTTPS** | Responsabilidade do servidor ou proxy (nginx, Caddy, IIS). Depois ative `COOKIE_SECURE=1`. |
-| **Banco de servidor** | O SQLite local atende bem a uma unidade com dezenas de usuários simultâneos. Para vários servidores, seria preciso migrar para PostgreSQL. |
+| **HTTPS** | Responsabilidade do servidor ou proxy reverso (Nginx, Caddy, Cloudflare, IIS). Depois ative `TRUST_PROXY=1` e `COOKIE_SECURE=1`. |
+| **Banco de servidor** | O SQLite local em modo WAL atende bem a uma unidade com dezenas de usuários simultâneos em processo único. Para múltiplos processos/servidores horizontais, seria preciso migrar para PostgreSQL e um armazenamento compartilhado de sessão/rate-limit (ex.: Redis). |
+
+## Backup e monitoramento
+
+- **Backup online consistente (`npm run backup`):** utiliza a API nativa de backup online do SQLite (`db.backup()`), consolidando transações do WAL sem interromper a aplicação, verifica `PRAGMA integrity_check` na cópia gerada e grava o arquivo em `./data/backups/` (ou `BACKUP_DIR`) com permissão `0600`.
+- **Healthcheck (`GET /saude`):** executa uma consulta leve de leitura (`SELECT 1`) no SQLite e retorna `200 {"ok":true}` ou `503 {"ok":false}`, sem expor detalhes internos.
 
 ## Limitações conhecidas
 
-- **Uma localização por produto.** A "transferência" realoca o saldo inteiro para o novo local e fica registrada no histórico. Saldo dividido entre vários depósitos exigiria um modelo multi-local.
-- O limite de tentativas de login fica em memória: é zerado quando o servidor reinicia.
-- Os gráficos contam lançamentos. O valor movimentado aparece no resumo por categoria.
+- **Uma localização por produto.** O campo localização representa o endereço principal no almoxarifado. Saldo dividido entre vários depósitos exigiria um modelo multi-local.
+- O limite de tentativas de login (por conta e por IP) fica em memória com limite de entradas: é zerado quando o servidor reinicia.
+- Os gráficos semanais contam lançamentos de entradas e saídas. O valor financeiro aparece nos indicadores e relatórios para perfis com permissão de custo (`stock.cost`).
 
 ## Estrutura
 
 ```
-server.js              inicialização
-src/db.js              esquema SQLite
+server.js              inicialização e encerramento gracioso
+src/db.js              esquema SQLite, restrições e permissões de arquivo
 src/services/          regras de negócio (estoque, solicitações, compras, usuários, notificações, auditoria)
 src/routes/            rotas HTTP por módulo
-src/web/               middleware (sessão, CSRF, permissões), listagens, ícones
+src/web/               middleware (sessão, CSRF, permissões, rate-limit), listagens, ícones
 views/                 telas (EJS)
 public/                CSS, JS e imagens
-scripts/               dados de demonstração e criação de administrador
-test/                  testes (node:test + supertest)
+scripts/               dados de demonstração, criação de administrador e backup online
+test/                  testes automatizados (node:test + supertest)
 ```
 
 ## Testes
 
-`npm test` executa 22 testes que cobrem:
+`npm test` executa a suíte automatizada (`test/flows.test.js`, `test/http.test.js` e `test/security.test.js`) cobrindo:
 
 - solicitação → notificação ao almoxarife → aceite com baixa automática e movimentação registrada;
 - bloqueio de saída acima do saldo, sem alteração parcial;
-- aceite parcial;
+- aceite parcial e remoção individual de itens no carrinho;
 - cancelamento de pedido aceito com estorno exato e sem duplicação;
 - alteração de pedido aceito lançando só a diferença;
-- recusa e esclarecimento;
-- alerta de reposição sem duplicação;
-- compra e recebimento com entrada no estoque;
+- recusa, esclarecimento e bloqueio de produtos arquivados ou centros de custo inativos;
+- alerta de reposição sem duplicação (garantido também por índice parcial único no SQLite);
+- compra e recebimento parcial/total com entrada no estoque e validação de fornecedor/datas;
 - concorrência na mesma conexão e entre conexões;
-- permissões por perfil, CSRF, login e senhas com hash;
-- fluxo completo pela interface HTTP;
-- exportação CSV/XLSX.
+- permissões por perfil, segregação de `stock.cost` (ocultando custos para almoxarife e solicitante na UI e nas exportações), CSRF, rate-limit de login (incluindo proteção contra bypass por espaços e password spraying por IP), revogação de sessões ao trocar senha, higienização de senhas na sessão, proteção contra open redirect e formula injection em CSV/XLSX;
+- healthcheck (`/saude`), cabeçalhos de segurança e backup online (`scripts/backup.js`).

@@ -1,25 +1,30 @@
 'use strict';
 /** Usuários, autenticação e cadastros auxiliares (categorias, unidades, fornecedores, centros de custo). */
 const bcrypt = require('bcryptjs');
-const { ServiceError, nowIso, str } = require('../util');
+const { ServiceError, nowIso, str, scalar } = require('../util');
 const { ROLES } = require('../constants');
 
 const BCRYPT_ROUNDS = 12;
+const MAX_PASSWORD_BYTES = 72;
+// Mesmo fator de custo dos usuários reais para evitar enumeração de e-mails por tempo de resposta.
+const DUMMY_HASH = bcrypt.hashSync('senha-inexistente-para-tempo-constante', BCRYPT_ROUNDS);
 
 function validatePassword(pw) {
   if (typeof pw !== 'string' || pw.length < 10) return 'A senha deve ter pelo menos 10 caracteres.';
+  if (Buffer.byteLength(pw, 'utf8') > MAX_PASSWORD_BYTES) return 'A senha deve ter no máximo 72 bytes.';
   if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return 'A senha deve conter letras e números.';
   return null;
 }
 
 module.exports = function users(db, core) {
-  const DUMMY_HASH = bcrypt.hashSync('senha-inexistente-para-tempo-constante', 10);
-
   function authenticate(email, password) {
+    const rawPw = typeof password === 'string' ? password : String(scalar(password) || '');
+    const tooLong = Buffer.byteLength(rawPw, 'utf8') > MAX_PASSWORD_BYTES;
     const u = db.prepare('SELECT * FROM users WHERE email=?').get(str(email, 200));
     // Compara sempre para não revelar, pelo tempo de resposta, se o e-mail existe.
-    const ok = bcrypt.compareSync(String(password || ''), u ? u.password_hash : DUMMY_HASH);
-    if (!u || !ok || !u.active) return null;
+    const candidate = tooLong ? rawPw.slice(0, MAX_PASSWORD_BYTES) : rawPw;
+    const ok = bcrypt.compareSync(candidate, u ? u.password_hash : DUMMY_HASH);
+    if (!u || !ok || tooLong || !u.active) return null;
     db.prepare('UPDATE users SET last_login_at=? WHERE id=?').run(nowIso(), u.id);
     return u;
   }
@@ -34,15 +39,16 @@ module.exports = function users(db, core) {
       role: str(input.role, 20),
       department: str(input.department, 80) || null,
     };
+    const pw = scalar(input.password);
     if (!d.name) errors.name = 'Informe o nome.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) errors.email = 'E-mail inválido.';
     if (!ROLES[d.role]) errors.role = 'Selecione o perfil.';
-    if (isNew || input.password) {
-      const e = validatePassword(input.password);
+    if (isNew || pw) {
+      const e = validatePassword(pw);
       if (e) errors.password = e;
     }
     if (Object.keys(errors).length) throw new ServiceError('Verifique os campos destacados.', 422, errors);
-    return d;
+    return { ...d, password: pw || '' };
   }
 
   function createUser(actor, input) {
@@ -50,7 +56,7 @@ module.exports = function users(db, core) {
     if (db.prepare('SELECT 1 FROM users WHERE email=?').get(d.email))
       throw new ServiceError('Verifique os campos destacados.', 422, { email: 'E-mail já cadastrado.' });
     const id = db.prepare('INSERT INTO users(name,email,password_hash,role,department,created_at) VALUES (?,?,?,?,?,?)')
-      .run(d.name, d.email, bcrypt.hashSync(input.password, BCRYPT_ROUNDS), d.role, d.department, nowIso()).lastInsertRowid;
+      .run(d.name, d.email, bcrypt.hashSync(d.password, BCRYPT_ROUNDS), d.role, d.department, nowIso()).lastInsertRowid;
     core.audit(actor ? actor.id : null, 'usuario.criado', 'user', id, { email: d.email, perfil: d.role });
     return id;
   }
@@ -69,25 +75,37 @@ module.exports = function users(db, core) {
       if (!admins) throw new ServiceError('É necessário manter ao menos um administrador ativo.', 409);
     }
     db.prepare('UPDATE users SET name=?, email=?, role=?, department=?, active=? WHERE id=?').run(d.name, d.email, d.role, d.department, active, id);
-    if (input.password) {
-      db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(bcrypt.hashSync(input.password, BCRYPT_ROUNDS), id);
+    if (d.password) {
+      db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(bcrypt.hashSync(d.password, BCRYPT_ROUNDS), id);
       // encerra as sessões do usuário cuja senha mudou
       db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ?").run(id);
     }
-    if (!active) db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ?").run(id);
+    if (!active || before.role !== d.role) {
+      if (!active) db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ?").run(id);
+    }
     core.audit(actor.id, 'usuario.editado', 'user', id, {
       perfil: before.role !== d.role ? { de: before.role, para: d.role } : undefined,
       ativo: before.active !== active ? active : undefined,
-      senha_redefinida: input.password ? true : undefined,
+      senha_redefinida: d.password ? true : undefined,
     });
   }
 
-  function changeOwnPassword(user, current, next) {
+  function changeOwnPassword(user, current, next, keepSid = null) {
+    const curPw = typeof current === 'string' ? current : String(scalar(current) || '');
+    const nextPw = scalar(next);
     const u = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
-    if (!bcrypt.compareSync(String(current || ''), u.password_hash)) throw new ServiceError('Senha atual incorreta.', 422, { current: 'Incorreta.' });
-    const e = validatePassword(next);
+    if (!u || Buffer.byteLength(curPw, 'utf8') > MAX_PASSWORD_BYTES || !bcrypt.compareSync(curPw, u.password_hash)) {
+      throw new ServiceError('Senha atual incorreta.', 422, { current: 'Incorreta.' });
+    }
+    const e = validatePassword(nextPw);
     if (e) throw new ServiceError(e, 422, { password: e });
-    db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(bcrypt.hashSync(next, BCRYPT_ROUNDS), user.id);
+    db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(bcrypt.hashSync(nextPw, BCRYPT_ROUNDS), user.id);
+    // Encerra todas as demais sessões abertas deste usuário.
+    if (keepSid) {
+      db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ? AND sid <> ?").run(user.id, keepSid);
+    } else {
+      db.prepare("DELETE FROM sessions WHERE json_extract(sess, '$.userId') = ?").run(user.id);
+    }
     core.audit(user.id, 'usuario.senha_alterada', 'user', user.id);
   }
 
@@ -106,6 +124,9 @@ module.exports = function users(db, core) {
     for (const f of cfg.fields) d[f] = f === 'allows_fraction' ? (input[f] === '1' ? 1 : 0) : (str(input[f], 120) || null);
     if (!d[cfg.unique]) throw new ServiceError(`Informe ${cfg.unique === 'code' ? 'o código' : 'o nome'}.`, 422);
     if (table !== 'categories' && 'name' in d && !d.name) throw new ServiceError('Informe o nome.', 422);
+    if (table === 'suppliers' && d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) {
+      throw new ServiceError('E-mail do fornecedor inválido.', 422, { email: 'E-mail inválido.' });
+    }
     const dup = db.prepare(`SELECT id FROM ${table} WHERE ${cfg.unique}=? AND id<>?`).get(d[cfg.unique], id || 0);
     if (dup) throw new ServiceError(`${cfg.label} já cadastrado(a).`, 422);
     if (id) {

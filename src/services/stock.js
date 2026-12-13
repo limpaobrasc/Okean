@@ -10,7 +10,7 @@
  * O banco também tem CHECK (quantity >= 0) como última barreira.
  */
 const { ServiceError, round, nowIso, str, parseNumber, parseMoneyToCents, fmtQty, EPS } = require('../util');
-const { ALERT_OPEN } = require('../constants');
+const { ALERT_OPEN, can } = require('../constants');
 
 module.exports = function stock(db, core) {
   /** Executa fn numa transação com trava de escrita imediata (BEGIN IMMEDIATE). */
@@ -151,8 +151,9 @@ module.exports = function stock(db, core) {
   }
 
   function createProduct(user, input) {
-    const d = parseProductInput(input, { isNew: true });
     return tx(() => {
+      const d = parseProductInput(input, { isNew: true });
+      if (!can(user, 'stock.cost')) d.cost_cents = null;
       if (db.prepare('SELECT 1 FROM products WHERE sku=?').get(d.sku))
         throw new ServiceError('Verifique os campos destacados.', 422, { sku: 'Já existe um produto com este código.' });
       const ts = nowIso();
@@ -170,9 +171,10 @@ module.exports = function stock(db, core) {
   }
 
   function updateProduct(user, id, input) {
-    const d = parseProductInput(input, { isNew: false });
     return tx(() => {
+      const d = parseProductInput(input, { isNew: false });
       const before = requireProduct(id);
+      if (!can(user, 'stock.cost')) d.cost_cents = before.cost_cents;
       if (db.prepare('SELECT 1 FROM products WHERE sku=? AND id<>?').get(d.sku, id))
         throw new ServiceError('Verifique os campos destacados.', 422, { sku: 'Já existe um produto com este código.' });
       if (before.unit_id !== d.unit_id) {
@@ -206,7 +208,7 @@ module.exports = function stock(db, core) {
 
   // ---------------------------------------------------- movimentações manuais
   function manualMovement(user, productId, input) {
-    const kind = input.kind;
+    const kind = str(input.kind, 20);
     const reason = str(input.reason, 500);
     const documentRef = str(input.document_ref, 80) || null;
     return tx(() => {
@@ -216,6 +218,9 @@ module.exports = function stock(db, core) {
       if (kind === 'entrada') {
         const qty = validateQty(p, parseNumber(input.quantity));
         const supplierId = Number(input.supplier_id) || null;
+        if (supplierId && !db.prepare('SELECT 1 FROM suppliers WHERE id=?').get(supplierId)) {
+          throw new ServiceError('Fornecedor inválido.', 422, { supplier_id: 'Fornecedor inválido.' });
+        }
         id = applyMovement({ productId, delta: qty, type: 'entrada', userId: user.id, reason: reason || 'Entrada manual', supplierId, documentRef });
       } else if (kind === 'saida') {
         const qty = validateQty(p, parseNumber(input.quantity));
@@ -232,7 +237,7 @@ module.exports = function stock(db, core) {
       } else if (kind === 'transferencia') {
         const to = str(input.to_location, 60);
         if (!to) throw new ServiceError('Informe a nova localização.', 422, { to_location: 'Obrigatório.' });
-        if (to === p.location) throw new ServiceError('A nova localização é igual à atual.');
+        if (to === p.location) throw new ServiceError('A nova localização é igual à atual.', 422, { to_location: 'Informe um local diferente do atual.' });
         db.prepare('UPDATE products SET location=?, updated_at=? WHERE id=?').run(to, nowIso(), productId);
         id = applyMovement({ productId, delta: 0, type: 'transferencia', userId: user.id,
           reason: reason || `Transferência de ${fmtQty(p.quantity)} ${p.unit_code}`, fromLocation: p.location, toLocation: to, documentRef });

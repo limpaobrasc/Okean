@@ -1,25 +1,39 @@
 <%- include('../partials/top') %>
-<% const qs = new URLSearchParams(Object.fromEntries(Object.entries(query).filter(([k]) => !['page', 'sort', 'dir'].includes(k)))).toString(); %>
+<%
+  const extraQs = new URLSearchParams(
+    Object.fromEntries(Object.entries(query).filter(([k, v]) => v !== '' && v != null && !['page', 'sort', 'dir', 'tipo', 'formato'].includes(k)))
+  ).toString();
+  const exportHref = (fmtName) => `/relatorios/exportar?tipo=${encodeURIComponent(tipo)}&formato=${fmtName}${extraQs ? '&' + extraQs : ''}`;
+%>
 <div class="page-head">
-  <div><div class="eyebrow">Relatórios</div><h1><%= rep.title %></h1><p>Filtre, confira a prévia e exporte em CSV ou Excel. A exportação inclui todas as linhas do filtro (até 50 mil).</p></div>
+  <div>
+    <div class="eyebrow">Análise gerencial</div>
+    <h1><%= rep.title %></h1>
+    <p>Filtre os indicadores abaixo, confira a prévia na tela e exporte em CSV ou Excel (.xlsx) com até 50 mil registros.</p>
+  </div>
   <div class="actions">
-    <a class="btn secondary" href="/relatorios/exportar?<%= qs %>&tipo=<%= tipo %>&formato=csv"><%- icon('download') %>CSV</a>
-    <a class="btn" href="/relatorios/exportar?<%= qs %>&tipo=<%= tipo %>&formato=xlsx"><%- icon('download') %>Excel (.xlsx)</a>
+    <a class="btn secondary" href="<%= exportHref('csv') %>"><%- icon('download') %>Exportar CSV</a>
+    <a class="btn teal" href="<%= exportHref('xlsx') %>"><%- icon('download') %>Exportar Excel (.xlsx)</a>
   </div>
 </div>
+
 <nav class="tabs" aria-label="Tipo de relatório">
-  <% for (const [k, l] of Object.entries(TIPOS)) { %><a href="/relatorios?tipo=<%= k %>" <%- tipo === k ? 'aria-current="page"' : '' %>><%= l %></a><% } %>
+  <% for (const [k, l] of Object.entries(TIPOS)) { %>
+    <a href="/relatorios?tipo=<%= k %>" <%- tipo === k ? 'aria-current="page"' : '' %>><%= l %></a>
+  <% } %>
 </nav>
-<form class="filters" method="get" action="/relatorios">
+
+<form class="filters" method="get" action="/relatorios" role="search">
   <input type="hidden" name="tipo" value="<%= tipo %>">
-  <% if (tipo !== 'reposicao') { %><div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>"></div><% } %>
+  <% if (tipo !== 'reposicao') { %>
+    <div class="field grow"><label for="q">Buscar</label><input id="q" type="search" name="q" value="<%= query.q || '' %>" placeholder="Termo de pesquisa"></div>
+  <% } %>
   <% if (tipo === 'estoque') { %>
     <div class="field"><label for="categoria">Categoria</label><select id="categoria" name="categoria"><option value="">Todas</option><% for (const c of categories) { %><option value="<%= c.id %>" <%= String(query.categoria) === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% } %></select></div>
     <div class="field"><label for="situacao">Situação</label><select id="situacao" name="situacao"><% for (const [k, l] of [['', 'Todas'], ['critico', 'No mínimo ou zerado'], ['baixo', 'Baixo estoque'], ['zerado', 'Indisponível'], ['ok', 'Normal']]) { %><option value="<%= k %>" <%= (query.situacao || '') === k ? 'selected' : '' %>><%= l %></option><% } %></select></div>
     <div class="field"><label for="fornecedor">Fornecedor</label><select id="fornecedor" name="fornecedor"><option value="">Todos</option><% for (const s of suppliers) { %><option value="<%= s.id %>" <%= String(query.fornecedor) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% } %></select></div>
   <% } else if (tipo === 'movimentacoes') { %>
-    <div class="field"><label for="mtipo">Tipo de movimentação</label>
-      <select id="mtipo" name="mtipo"><option value="">Todos</option><% for (const [k, l] of Object.entries(MOVEMENT_TYPES)) { %><option value="<%= k %>" <%= query.mtipo === k ? 'selected' : '' %>><%= l %></option><% } %></select></div>
+    <div class="field"><label for="mtipo">Tipo de movimentação</label><select id="mtipo" name="mtipo"><option value="">Todos</option><% for (const [k, l] of Object.entries(MOVEMENT_TYPES)) { %><option value="<%= k %>" <%= query.mtipo === k ? 'selected' : '' %>><%= l %></option><% } %></select></div>
     <div class="field"><label for="categoria">Categoria</label><select id="categoria" name="categoria"><option value="">Todas</option><% for (const c of categories) { %><option value="<%= c.id %>" <%= String(query.categoria) === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% } %></select></div>
     <div class="field"><label for="de">De</label><input id="de" type="date" name="de" value="<%= query.de || '' %>"></div>
     <div class="field"><label for="ate">Até</label><input id="ate" type="date" name="ate" value="<%= query.ate || '' %>"></div>
@@ -27,13 +41,17 @@
     <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">Todos</option><% for (const [k, l] of Object.entries(REQUEST_STATUS)) { if (k === 'rascunho') continue; %><option value="<%= k %>" <%= query.status === k ? 'selected' : '' %>><%= l %></option><% } %></select></div>
     <div class="field"><label for="centro">Centro de custo</label><select id="centro" name="centro"><option value="">Todos</option><% for (const c of costCenters) { %><option value="<%= c.id %>" <%= String(query.centro) === String(c.id) ? 'selected' : '' %>><%= c.code %> — <%= c.name %></option><% } %></select></div>
     <div class="field"><label for="de">Enviadas de</label><input id="de" type="date" name="de" value="<%= query.de || '' %>"></div>
-    <div class="field"><label for="ate">até</label><input id="ate" type="date" name="ate" value="<%= query.ate || '' %>"></div>
+    <div class="field"><label for="ate">Até</label><input id="ate" type="date" name="ate" value="<%= query.ate || '' %>"></div>
   <% } else { %>
     <div class="field"><label for="status">Status do alerta</label><select id="status" name="status"><option value="abertos" <%= (query.status || 'abertos') === 'abertos' ? 'selected' : '' %>>Em aberto</option><% for (const [k, l] of Object.entries(ALERT_STATUS)) { %><option value="<%= k %>" <%= query.status === k ? 'selected' : '' %>><%= l %></option><% } %><option value="todos" <%= query.status === 'todos' ? 'selected' : '' %>>Todos</option></select></div>
     <div class="field"><label for="categoria">Categoria</label><select id="categoria" name="categoria"><option value="">Todas</option><% for (const c of categories) { %><option value="<%= c.id %>" <%= String(query.categoria) === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% } %></select></div>
   <% } %>
-  <div class="btns"><button class="btn">Aplicar filtros</button><a class="btn ghost" href="/relatorios?tipo=<%= tipo %>">Limpar</a></div>
+  <div class="btns">
+    <button class="btn" type="submit"><%- icon('search') %>Aplicar filtros</button>
+    <a class="btn ghost" href="/relatorios?tipo=<%= tipo %>">Limpar</a>
+  </div>
 </form>
+
 <% if (!list.rows.length) { %>
   <div class="card"><%- include('../partials/empty', { heading: 'Nenhum registro para os filtros escolhidos', ic: 'reports' }) %></div>
 <% } else { %>

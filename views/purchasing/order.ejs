@@ -1,66 +1,93 @@
 <%- include('../partials/top') %>
-<% const pending = ['aberto', 'parcial'].includes(po.status); const remaining = Math.max(0, po.qty_ordered - po.qty_received); %>
+<% const pending = ['aberto', 'parcial'].includes(po.status); const remaining = Math.max(0, Math.round((po.qty_ordered - po.qty_received) * 1000) / 1000); %>
 <div class="page-head">
-  <div><div class="eyebrow"><a href="/compras/pedidos">Pedidos de compra</a><% if (po.alert_id) { %> · <a href="/compras/alertas/<%= po.alert_id %>">Alerta #<%= po.alert_id %></a><% } %></div>
+  <div>
+    <div class="eyebrow"><a href="/compras/pedidos">Pedidos de compra</a><% if (po.alert_id) { %> · <a href="/compras/alertas/<%= po.alert_id %>">Alerta #<%= po.alert_id %></a><% } %></div>
     <h1>Pedido <%= po.reference %> <%- pill('po', po.status) %></h1>
-    <p><a href="/estoque/<%= po.product_id %>"><%= po.product_name %></a> · <span class="mono"><%= po.sku %></span> · registrado por <%= po.created_by_name || '—' %> em <%= fmt.fmtDateTime(po.created_at) %></p></div>
+    <p><a href="/estoque/<%= po.product_id %>"><strong><%= po.product_name %></strong></a> · <span class="mono"><%= po.sku %></span> · registrado por <%= po.created_by_name || '—' %> em <%= fmt.fmtDateTime(po.created_at) %></p>
+  </div>
+  <div class="actions"><a class="btn secondary" href="/estoque/<%= po.product_id %>">Ver produto no estoque</a></div>
 </div>
+
+<ol class="flow-steps" aria-label="Andamento do pedido de compra">
+  <li class="<%= po.status !== 'aberto' ? 'done' : 'current' %>"><span class="step-num"><%= po.status !== 'aberto' ? '✓' : '1' %></span>Pedido emitido</li>
+  <% if (po.status === 'cancelado') { %>
+    <li class="terminated"><span class="step-num">✕</span>Cancelado</li>
+  <% } else { %>
+    <li class="<%= po.status === 'recebido' ? 'done' : po.status === 'parcial' ? 'current' : '' %>"><span class="step-num"><%= po.status === 'recebido' ? '✓' : '2' %></span>Recebimento físico</li>
+    <li class="<%= po.status === 'recebido' ? 'done' : '' %>"><span class="step-num"><%= po.status === 'recebido' ? '✓' : '3' %></span>Entrada concluída no estoque</li>
+  <% } %>
+</ol>
+
 <section class="grid grid-4">
   <div class="card kpi accent"><div class="label">Quantidade pedida</div><div class="value"><%= fmt.fmtQty(po.qty_ordered) %></div><div class="hint"><%= po.unit_code %></div></div>
   <div class="card kpi"><div class="label">Recebido</div><div class="value"><%= fmt.fmtQty(po.qty_received) %></div><div class="hint">pendente: <%= fmt.fmtQty(remaining) %> <%= po.unit_code %></div></div>
-  <div class="card kpi"><div class="label">Previsão</div><div class="value"><%= po.expected_date ? po.expected_date.split('-').reverse().join('/') : '—' %></div><div class="hint"><%= po.supplier_name || 'fornecedor não informado' %></div></div>
-  <div class="card kpi"><div class="label">Valor estimado</div><div class="value"><%= po.unit_cost_cents != null ? fmt.fmtMoney(po.unit_cost_cents * po.qty_ordered) : '—' %></div><div class="hint"><%= po.unit_cost_cents != null ? `${fmt.fmtMoney(po.unit_cost_cents)} por ${po.unit_code}` : 'custo não informado' %></div></div>
+  <div class="card kpi"><div class="label">Previsão de entrega</div><div class="value" style="font-size:var(--t-lg)"><%= po.expected_date ? po.expected_date.split('-').reverse().join('/') : '—' %></div><div class="hint"><%= po.supplier_name || 'fornecedor não informado' %></div></div>
+  <% if (can('stock.cost')) { %>
+  <div class="card kpi"><div class="label">Valor estimado</div><div class="value"><%= po.unit_cost_cents != null ? fmt.fmtMoney(Math.round(po.unit_cost_cents * po.qty_ordered)) : '—' %></div><div class="hint"><%= po.unit_cost_cents != null ? `${fmt.fmtMoney(po.unit_cost_cents)} por ${po.unit_code}` : 'custo não informado' %></div></div>
+  <% } else { %>
+  <div class="card kpi"><div class="label">Fornecedor</div><div class="value" style="font-size:var(--t-lg)"><%= po.supplier_name || '—' %></div><div class="hint">fornecedor vinculado</div></div>
+  <% } %>
 </section>
+
 <div class="split mt">
   <div class="stack">
     <% if (pending && can('purchasing.receive')) { %>
     <section class="card">
       <h2>Registrar recebimento</h2>
-      <p class="muted">Lança uma entrada no estoque com fornecedor, quantidade, data e referência deste pedido.</p>
+      <p class="muted">Lança uma entrada física no estoque com fornecedor, quantidade, data e documento fiscal vinculado a este pedido.</p>
       <form method="post" action="/compras/pedidos/<%= po.id %>/receber" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="form-grid">
           <div class="field"><label for="rq" class="req">Quantidade recebida (<%= po.unit_code %>)</label><input id="rq" name="quantity" type="number" min="0" step="<%= po.allows_fraction ? '0.001' : '1' %>" value="<%= remaining %>" required inputmode="decimal"></div>
           <div class="field"><label for="received_date">Data do recebimento</label><input id="received_date" name="received_date" type="date" value="<%= new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10) %>"></div>
           <div class="field"><label for="rsupplier">Fornecedor</label><select id="rsupplier" name="supplier_id"><option value="">—</option><% for (const s of suppliers) { %><option value="<%= s.id %>" <%= String(po.supplier_id) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% } %></select></div>
-          <div class="field"><label for="document_ref">Nota fiscal / documento</label><input id="document_ref" name="document_ref" type="text" maxlength="80"></div>
-          <label class="check full"><input type="checkbox" name="allow_excess" value="1"> Aceitar quantidade acima do pendente</label>
+          <div class="field"><label for="document_ref">Nota fiscal / documento</label><input id="document_ref" name="document_ref" type="text" maxlength="80" placeholder="Ex.: NF-e 84512"></div>
+          <label class="check full"><input type="checkbox" name="allow_excess" value="1"> Aceitar quantidade acima do saldo pendente do pedido</label>
         </div>
-        <div class="form-actions"><button class="btn ok"><%- icon('check') %>Lançar entrada no estoque</button></div>
+        <div class="form-actions"><button class="btn ok" type="submit"><%- icon('check') %>Lançar entrada no estoque</button></div>
       </form>
     </section>
     <% } %>
+
     <section class="card">
-      <h2>Recebimentos</h2>
-      <% if (!po.receipts.length) { %><p class="muted">Nenhuma entrada registrada para este pedido.</p><% } else { %>
+      <h2>Recebimentos registrados</h2>
+      <% if (!po.receipts.length) { %><p class="muted">Nenhuma entrada registrada para este pedido até o momento.</p><% } else { %>
       <div class="table-wrap"><table class="responsive">
         <thead><tr><th>Data</th><th class="num">Quantidade</th><th>Fornecedor</th><th>Documento</th><th>Responsável</th></tr></thead>
         <tbody><% for (const m of po.receipts) { %>
-          <tr><td data-label="Data"><%= fmt.fmtDateTime(m.created_at) %><span class="sub"><%= m.reason %></span></td><td class="num pos" data-label="Quantidade">+<%= fmt.fmtQty(m.quantity) %></td><td data-label="Fornecedor"><%= m.supplier_name || '—' %></td><td data-label="Documento"><%= m.document_ref || '—' %></td><td data-label="Responsável"><%= m.user_name %></td></tr>
+          <tr>
+            <td data-label="Data"><%= fmt.fmtDateTime(m.created_at) %><span class="sub"><%= m.reason %></span></td>
+            <td class="num pos" data-label="Quantidade">+<%= fmt.fmtQty(m.quantity) %> <%= po.unit_code %></td>
+            <td data-label="Fornecedor"><%= m.supplier_name || '—' %></td>
+            <td data-label="Documento"><%= m.document_ref || '—' %></td>
+            <td data-label="Responsável"><%= m.user_name || '—' %></td>
+          </tr>
         <% } %></tbody>
       </table></div>
       <% } %>
     </section>
   </div>
+
   <div class="stack">
     <% if (pending && can('purchasing.manage')) { %>
     <details class="panel">
-      <summary>Editar pedido</summary>
+      <summary>Editar dados do pedido</summary>
       <div class="inner">
         <form method="post" action="/compras/pedidos/<%= po.id %>/editar" novalidate>
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <%- include('po_fields', { po, unit: po.unit_code }) %>
-          <div class="form-actions"><button class="btn secondary">Salvar</button></div>
+          <div class="form-actions"><button class="btn secondary" type="submit">Salvar alterações</button></div>
         </form>
       </div>
     </details>
     <details class="panel">
       <summary>Cancelar pedido</summary>
       <div class="inner">
-        <form method="post" action="/compras/pedidos/<%= po.id %>/cancelar" data-confirm="Cancelar este pedido de compra?" novalidate>
+        <form method="post" action="/compras/pedidos/<%= po.id %>/cancelar" data-confirm="Confirmar o cancelamento deste pedido de compra?" novalidate>
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <div class="field"><label for="creason" class="req">Motivo</label><input id="creason" type="text" name="reason" required minlength="3" maxlength="500"></div>
-          <div class="form-actions"><button class="btn danger">Cancelar pedido</button></div>
+          <div class="field"><label for="creason" class="req">Motivo do cancelamento</label><input id="creason" type="text" name="reason" required minlength="3" maxlength="500"></div>
+          <div class="form-actions"><button class="btn danger" type="submit"><%- icon('x') %>Cancelar pedido</button></div>
         </form>
       </div>
     </details>

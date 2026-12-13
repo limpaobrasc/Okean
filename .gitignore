@@ -1,5 +1,11 @@
 node_modules/
-data/
 .env
-*.db
-*.db-*
+.env.*
+!.env.example
+data/*.db
+data/*.db-*
+data/*.sqlite*
+data/.session-secret
+data/backups/
+*.log
+.DS_Store

@@ -88,9 +88,9 @@ module.exports = function requests(db, core, stock) {
   }
 
   function createRequest(user, input, { submit = false } = {}) {
-    const header = parseHeader(input);
-    const items = parseItems(input.items);
-    const id = tx(() => {
+    return tx(() => {
+      const header = parseHeader(input);
+      const items = parseItems(input.items);
       const ts = nowIso();
       const id = db.prepare(`INSERT INTO requests(requester_id, cost_center_id, project, justification, status, created_at, updated_at)
                              VALUES (?,?,?,?, 'rascunho', ?, ?)`).run(user.id, header.costCenterId, header.project, header.justification, ts, ts).lastInsertRowid;
@@ -101,16 +101,15 @@ module.exports = function requests(db, core, stock) {
       db.prepare('INSERT INTO request_status_history(request_id, from_status, to_status, user_id, note, created_at) VALUES (?,?,?,?,?,?)')
         .run(id, null, 'rascunho', user.id, 'Solicitação criada', ts);
       core.audit(user.id, 'solicitacao.criada', 'request', id, { itens: items.length });
+      if (submit) submitRequest(user, id);
       return id;
     });
-    if (submit) submitRequest(user, id);
-    return id;
   }
 
   function updateDraft(user, id, input) {
-    const header = parseHeader(input);
-    const items = parseItems(input.items);
     return tx(() => {
+      const header = parseHeader(input);
+      const items = parseItems(input.items);
       const r = getRequestRow(id);
       if (!r || r.requester_id !== user.id) throw new ServiceError('Solicitação não encontrada.', 404);
       if (r.status !== 'rascunho') throw new ServiceError('Só é possível editar solicitações em rascunho.', 409);
@@ -128,8 +127,19 @@ module.exports = function requests(db, core, stock) {
       const r = getRequestRow(id);
       if (!r || r.requester_id !== user.id) throw new ServiceError('Solicitação não encontrada.', 404);
       if (r.status !== 'rascunho') throw new ServiceError('Esta solicitação já foi enviada.', 409);
-      const n = db.prepare('SELECT COUNT(*) c FROM request_items WHERE request_id=?').get(id).c;
-      if (!n) throw new ServiceError('Inclua pelo menos um item antes de enviar.');
+      if (r.cost_center_id && !db.prepare('SELECT 1 FROM cost_centers WHERE id=? AND active=1').get(r.cost_center_id)) {
+        throw new ServiceError('O centro de custo selecionado foi desativado. Edite o rascunho antes de enviar.', 422);
+      }
+      const rows = db.prepare('SELECT product_id, qty_requested FROM request_items WHERE request_id=?').all(id);
+      if (!rows.length) throw new ServiceError('Inclua pelo menos um item antes de enviar.');
+      for (const row of rows) {
+        const p = stock.getProduct(row.product_id);
+        if (!p || p.archived) {
+          throw new ServiceError(`O item "${p ? p.name : row.product_id}" foi arquivado. Edite o rascunho e remova-o antes de enviar.`, 409);
+        }
+        stock.validateQty(p, row.qty_requested, `Quantidade de "${p.name}"`);
+      }
+      const n = rows.length;
       setStatus(r, 'enviado', user, 'Enviada para o almoxarifado', { submitted_at: nowIso() });
       core.notifyRoles(['almoxarife'], {
         type: 'solicitacao_nova',

@@ -1,6 +1,7 @@
 'use strict';
 const express = require('express');
 const { wrap } = require('../web/middleware');
+const { parseId, safeInternalPath } = require('../util');
 
 module.exports = function notificationRoutes(svc) {
   const r = express.Router();
@@ -18,14 +19,17 @@ module.exports = function notificationRoutes(svc) {
 
   // Abre o link da notificação e a marca como lida.
   r.get('/notificacoes/:id/abrir', (req, res) => {
-    const n = svc.db.prepare('SELECT * FROM notifications WHERE id=? AND user_id=?').get(Number(req.params.id), req.user.id);
+    const id = parseId(req.params.id);
+    if (!id) return res.redirect('/notificacoes');
+    const n = svc.db.prepare('SELECT * FROM notifications WHERE id=? AND user_id=?').get(id, req.user.id);
     if (!n) return res.redirect('/notificacoes');
     C.markRead(req.user.id, n.id);
-    res.redirect(n.link && n.link.startsWith('/') && !n.link.startsWith('//') ? n.link : '/notificacoes');
+    res.redirect(safeInternalPath(n.link, '/notificacoes'));
   });
   r.post('/notificacoes/:id/lida', (req, res) => {
-    C.markRead(req.user.id, Number(req.params.id));
-    res.redirect('/notificacoes' + (req.body.filtro ? `?filtro=${encodeURIComponent(req.body.filtro)}` : ''));
+    const id = parseId(req.params.id);
+    if (id) C.markRead(req.user.id, id);
+    res.redirect('/notificacoes' + (req.body.filtro === 'nao_lidas' ? '?filtro=nao_lidas' : ''));
   });
   r.post('/notificacoes/marcar-todas', (req, res) => {
     const n = C.markAllRead(req.user.id);

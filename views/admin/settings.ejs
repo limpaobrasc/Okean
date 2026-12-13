@@ -1,17 +1,35 @@
 <%- include('../partials/top') %>
-<div class="page-head"><div><div class="eyebrow">Administração</div><h1>Configurações</h1></div></div>
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="/admin">Administração</a> · Parâmetros</div>
+    <h1>Configurações</h1>
+    <p>Identidade exibida no sistema, cálculo padrão de reposição e preferência de envio de avisos por e-mail.</p>
+  </div>
+</div>
 <%- include('nav') %>
+
 <form method="post" action="/admin/configuracoes" class="card" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="form-grid">
-    <div class="field"><label for="app_name" class="req">Nome do sistema</label><input id="app_name" name="app_name" type="text" maxlength="60" value="<%= s.app_name %>"></div>
-    <div class="field"><label for="org_name" class="req">Organização</label><input id="org_name" name="org_name" type="text" maxlength="80" value="<%= s.org_name %>"></div>
-    <div class="field"><label for="reorder_factor" class="req">Fator de reposição</label><input id="reorder_factor" name="reorder_factor" type="text" inputmode="decimal" value="<%= String(s.reorder_factor).replace('.', ',') %>">
-      <span class="help">Quando o produto não tem lote de compra, a sugestão é: estoque mínimo × fator − saldo atual (no mínimo o estoque mínimo).</span></div>
-    <div class="field"><span class="label-text">Notificações por e-mail</span>
-      <label class="check"><input type="checkbox" name="email_notifications" value="1" <%= s.email_notifications === '1' ? 'checked' : '' %>> Enviar também por e-mail</label>
-      <span class="help"><%= smtp ? 'SMTP configurado: os e-mails serão enviados de verdade.' : 'SMTP não configurado: esta opção não terá efeito até que as variáveis SMTP_HOST e MAIL_FROM sejam definidas. Nenhum envio é simulado.' %></span></div>
+    <div class="field">
+      <label for="app_name" class="req">Nome do sistema</label>
+      <input id="app_name" name="app_name" type="text" maxlength="60" required value="<%= s.app_name %>">
+    </div>
+    <div class="field">
+      <label for="org_name" class="req">Organização</label>
+      <input id="org_name" name="org_name" type="text" maxlength="80" required value="<%= s.org_name %>">
+    </div>
+    <div class="field">
+      <label for="reorder_factor" class="req">Fator padrão de reposição</label>
+      <input id="reorder_factor" name="reorder_factor" type="text" inputmode="decimal" required value="<%= String(s.reorder_factor).replace('.', ',') %>">
+      <span class="help">Quando o produto não possui lote de compra próprio, a sugestão calculada é: <code>estoque mínimo × fator − saldo atual</code> (respeitando no mínimo o estoque mínimo).</span>
+    </div>
+    <div class="field">
+      <span class="label-text">Notificações complementares por e-mail</span>
+      <label class="check"><input type="checkbox" name="email_notifications" value="1" <%= s.email_notifications === '1' ? 'checked' : '' %>> Enviar avisos também por e-mail quando o SMTP estiver ativo</label>
+      <span class="help"><%= smtp ? 'SMTP configurado no servidor: os e-mails serão enviados normalmente.' : 'SMTP não configurado: defina SMTP_HOST e SMTP_FROM no ambiente (.env) do servidor para habilitar o envio externo. Nenhum envio é simulado.' %></span>
+    </div>
   </div>
-  <div class="form-actions"><button class="btn"><%- icon('check') %>Salvar configurações</button></div>
+  <div class="form-actions"><button class="btn sand" type="submit"><%- icon('check') %>Salvar configurações</button></div>
 </form>
 <%- include('../partials/bottom') %>

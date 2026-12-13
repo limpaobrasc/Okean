@@ -3,20 +3,21 @@ const express = require('express');
 const { requirePerm, action, wrap } = require('../web/middleware');
 const { paginate } = require('../web/list');
 const { MOVEMENT_TYPES } = require('../constants');
-const { ServiceError, dayStartIso } = require('../util');
+const { ServiceError, parseId, str, dayStartIso } = require('../util');
 
 /** Filtros de produtos compartilhados com os relatórios. */
 function productFilters(q) {
   const where = [];
   const params = [];
   if (q.arquivados === '1') where.push('p.archived=1'); else where.push('p.archived=0');
-  if (q.q) {
-    const like = `%${String(q.q).trim()}%`;
+  const term = str(q.q, 200);
+  if (term) {
+    const like = `%${term}%`;
     where.push('(p.name LIKE ? OR p.sku LIKE ? OR p.description LIKE ? OR p.location LIKE ?)');
     params.push(like, like, like, like);
   }
-  if (q.categoria) { where.push('p.category_id=?'); params.push(Number(q.categoria)); }
-  if (q.fornecedor) { where.push('p.supplier_id=?'); params.push(Number(q.fornecedor)); }
+  if (parseId(q.categoria)) { where.push('p.category_id=?'); params.push(parseId(q.categoria)); }
+  if (parseId(q.fornecedor)) { where.push('p.supplier_id=?'); params.push(parseId(q.fornecedor)); }
   if (q.situacao === 'baixo') where.push('p.min_stock>0 AND p.quantity<=p.min_stock AND p.quantity>0');
   if (q.situacao === 'zerado') where.push('p.quantity<=0');
   if (q.situacao === 'critico') where.push('(p.quantity<=0 OR (p.min_stock>0 AND p.quantity<=p.min_stock))');
@@ -28,10 +29,11 @@ function movementFilters(q) {
   const where = [];
   const params = [];
   if (q.tipo && MOVEMENT_TYPES[q.tipo]) { where.push('m.type=?'); params.push(q.tipo); }
-  if (q.produto) { where.push('m.product_id=?'); params.push(Number(q.produto)); }
-  if (q.categoria) { where.push('p.category_id=?'); params.push(Number(q.categoria)); }
-  if (q.q) {
-    const like = `%${String(q.q).trim()}%`;
+  if (parseId(q.produto)) { where.push('m.product_id=?'); params.push(parseId(q.produto)); }
+  if (parseId(q.categoria)) { where.push('p.category_id=?'); params.push(parseId(q.categoria)); }
+  const term = str(q.q, 200);
+  if (term) {
+    const like = `%${term}%`;
     where.push('(p.name LIKE ? OR p.sku LIKE ? OR m.reason LIKE ? OR m.document_ref LIKE ? OR rq.code LIKE ?)');
     params.push(like, like, like, like, like);
   }
@@ -57,6 +59,12 @@ function stockRoutes(svc) {
     suppliers: db.prepare('SELECT id, name, active FROM suppliers ORDER BY name').all(),
   });
 
+  const prodId = (req) => {
+    const id = parseId(req.params.id);
+    if (!id) throw new ServiceError('Produto não encontrado.', 404);
+    return id;
+  };
+
   r.get('/estoque', wrap((req, res) => {
     const { where, params } = productFilters(req.query);
     const list = paginate(db, {
@@ -67,7 +75,15 @@ function stockRoutes(svc) {
       sorts: { nome: 'p.name', codigo: 'p.sku', categoria: 'c.name', saldo: 'p.quantity', minimo: 'p.min_stock', local: 'p.location', atualizado: 'p.updated_at', cobertura: 'CASE WHEN p.min_stock>0 THEN p.quantity/p.min_stock ELSE 1e9 END' },
       defaultSort: 'nome',
     });
-    res.render('stock/index', { title: 'Estoque', list, ...lookups() });
+    const summary = db.prepare(`
+      SELECT
+        SUM(CASE WHEN archived=0 THEN 1 ELSE 0 END) ativos,
+        SUM(CASE WHEN archived=0 AND (quantity<=0 OR (min_stock>0 AND quantity<=min_stock)) THEN 1 ELSE 0 END) criticos,
+        SUM(CASE WHEN archived=0 AND quantity<=0 THEN 1 ELSE 0 END) zerados,
+        SUM(CASE WHEN archived=1 THEN 1 ELSE 0 END) arquivados
+      FROM products
+    `).get();
+    res.render('stock/index', { title: 'Estoque', list, summary, ...lookups() });
   }));
 
   r.get('/estoque/movimentacoes', wrap((req, res) => {
@@ -88,7 +104,7 @@ function stockRoutes(svc) {
   }, { back: '/estoque/novo' }));
 
   r.get('/estoque/:id', action((req, res) => {
-    const p = svc.stock.getProduct(Number(req.params.id));
+    const p = svc.stock.getProduct(prodId(req));
     if (!p) throw new ServiceError('Produto não encontrado.', 404);
     const list = paginate(db, {
       select: MOV_SELECT, from: MOV_FROM, where: ['m.product_id=?'], params: [p.id], query: req.query, pageSize: 15,
@@ -101,26 +117,29 @@ function stockRoutes(svc) {
   }));
 
   r.get('/estoque/:id/editar', manage, action((req, res) => {
-    const p = svc.stock.getProduct(Number(req.params.id));
+    const p = svc.stock.getProduct(prodId(req));
     if (!p) throw new ServiceError('Produto não encontrado.', 404);
     res.render('stock/form', { title: `Editar ${p.sku}`, product: p, ...lookups() });
   }));
   r.post('/estoque/:id/editar', manage, action((req, res) => {
-    svc.stock.updateProduct(req.user, Number(req.params.id), req.body);
+    const id = prodId(req);
+    svc.stock.updateProduct(req.user, id, req.body);
     req.flash('success', 'Produto atualizado.');
-    res.redirect(`/estoque/${req.params.id}`);
-  }, { back: (req) => `/estoque/${req.params.id}/editar` }));
+    res.redirect(`/estoque/${id}`);
+  }, { back: (req) => `/estoque/${parseId(req.params.id) || ''}/editar` }));
   r.post('/estoque/:id/arquivar', manage, action((req, res) => {
+    const id = prodId(req);
     const archive = req.body.archive === '1';
-    svc.stock.setArchived(req.user, Number(req.params.id), archive);
+    svc.stock.setArchived(req.user, id, archive);
     req.flash('success', archive ? 'Produto arquivado. Ele não aparece mais na lojinha.' : 'Produto reativado.');
-    res.redirect(`/estoque/${req.params.id}`);
-  }));
+    res.redirect(`/estoque/${id}`);
+  }, { back: (req) => `/estoque/${parseId(req.params.id) || ''}` }));
   r.post('/estoque/:id/movimentar', manage, action((req, res) => {
-    svc.stock.manualMovement(req.user, Number(req.params.id), req.body);
+    const id = prodId(req);
+    svc.stock.manualMovement(req.user, id, req.body);
     req.flash('success', 'Movimentação registrada.');
-    res.redirect(`/estoque/${req.params.id}`);
-  }, { back: (req) => `/estoque/${req.params.id}#movimentar` }));
+    res.redirect(`/estoque/${id}`);
+  }, { back: (req) => `/estoque/${parseId(req.params.id) || ''}#movimentar` }));
 
   return r;
 }

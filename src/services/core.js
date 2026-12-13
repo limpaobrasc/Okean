@@ -16,12 +16,20 @@ module.exports = function core(db) {
 
   const pendingEmails = [];
   function flushEmails() {
-    // Executa após o término da transação atual.
+    if (!db.open) { pendingEmails.length = 0; return; }
+    if (db.inTransaction) { setImmediate(flushEmails); return; }
     const batch = pendingEmails.splice(0);
+    const existsStmt = db.prepare('SELECT 1 FROM notifications WHERE id=?');
     for (const job of batch) {
+      // Ignora notificações cuja transação sofreu rollback.
+      if (!existsStmt.get(job.id)) continue;
       mailer.send(job.mail)
-        .then((r) => db.prepare('UPDATE notifications SET email_status=? WHERE id=?').run(r.sent ? 'enviado' : r.reason, job.id))
-        .catch(() => db.prepare("UPDATE notifications SET email_status='falha' WHERE id=?").run(job.id));
+        .then((r) => {
+          if (db.open) db.prepare('UPDATE notifications SET email_status=? WHERE id=?').run(r.sent ? 'enviado' : r.reason, job.id);
+        })
+        .catch(() => {
+          if (db.open) db.prepare("UPDATE notifications SET email_status='falha' WHERE id=?").run(job.id);
+        });
     }
   }
 

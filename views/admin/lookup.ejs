@@ -1,45 +1,68 @@
 <%- include('../partials/top') %>
 <% const t = cfg.table; const e = editing || {}; %>
-<div class="page-head"><div><div class="eyebrow">Administração · Cadastros</div><h1><%= cfg.title %></h1></div></div>
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="/admin">Administração</a> · Cadastros auxiliares</div>
+    <h1><%= cfg.title %></h1>
+  </div>
+</div>
 <%- include('nav') %>
+
 <div class="split">
   <div class="table-wrap"><table class="responsive">
     <thead><tr>
-      <% if (t === 'units' || t === 'cost_centers') { %><th>Código</th><% } %><th>Nome</th>
-      <% if (t === 'units') { %><th>Frações</th><% } %><% if (t === 'suppliers') { %><th>Contato</th><% } %>
-      <th class="num">Em uso</th><% if (t !== 'units') { %><th>Situação</th><% } %><th><span class="sr-only">Ações</span></th>
+      <% if (t === 'units' || t === 'cost_centers') { %><th>Código</th><% } %>
+      <th>Nome</th>
+      <% if (t === 'units') { %><th>Frações</th><% } %>
+      <% if (t === 'suppliers') { %><th>Contato</th><% } %>
+      <th class="num">Em uso</th>
+      <% if (t !== 'units') { %><th>Situação</th><% } %>
+      <th class="right"><span class="sr-only">Ações</span></th>
     </tr></thead>
     <tbody>
     <% for (const r of rows) { %>
       <tr>
         <% if (t === 'units' || t === 'cost_centers') { %><td data-label="Código" class="mono"><%= r.code %></td><% } %>
-        <td data-label="Nome"><%= r.name %></td>
+        <td data-label="Nome"><strong><%= r.name %></strong></td>
         <% if (t === 'units') { %><td data-label="Frações"><%= r.allows_fraction ? 'Sim (ex.: 2,5)' : 'Não (inteiros)' %></td><% } %>
         <% if (t === 'suppliers') { %><td data-label="Contato"><%= r.contact || '—' %><span class="sub"><%= [r.email, r.phone].filter(Boolean).join(' · ') %></span></td><% } %>
         <td class="num" data-label="Em uso"><%= r.uso %></td>
         <% if (t !== 'units') { %><td data-label="Situação"><%- r.active ? '<span class="pill green">Ativo</span>' : '<span class="pill gray">Inativo</span>' %></td><% } %>
-        <td data-label=""><div class="row-actions">
-          <a class="btn ghost sm" href="?editar=<%= r.id %>">Editar</a>
-          <% if (t !== 'units') { %><form method="post" action="/admin/cadastros/<%= tipo %>/<%= r.id %>/ativo"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn ghost sm"><%= r.active ? 'Desativar' : 'Ativar' %></button></form><% } %>
+        <td class="right" data-label="Ações"><div class="row-actions" style="justify-content:flex-end">
+          <a class="btn secondary sm" href="?editar=<%= r.id %>">Editar</a>
+          <% if (t !== 'units') { %>
+            <form method="post" action="/admin/cadastros/<%= tipo %>/<%= r.id %>/ativo" class="inline-form" <%- r.active ? `data-confirm="Desativar ${r.name}? Registros existentes são preservados, mas ele deixará de aparecer em novos cadastros."` : '' %>>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn ghost sm" type="submit"><%= r.active ? 'Desativar' : 'Ativar' %></button>
+            </form>
+          <% } %>
         </div></td>
       </tr>
     <% } %>
     </tbody>
   </table></div>
+
   <section class="card">
-    <h2><%= editing ? 'Editar' : 'Adicionar' %></h2>
+    <h2><%= editing ? `Editar #${e.id}` : 'Adicionar registro' %></h2>
     <form method="post" action="/admin/cadastros/<%= tipo %>" class="stack" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <% if (editing) { %><input type="hidden" name="id" value="<%= e.id %>"><% } %>
-      <% if (t === 'units' || t === 'cost_centers') { %><div class="field"><label for="code" class="req">Código</label><input id="code" name="code" type="text" maxlength="20" required value="<%= e.code || '' %>"></div><% } %>
+      <% if (t === 'units' || t === 'cost_centers') { %>
+        <div class="field"><label for="code" class="req">Código</label><input id="code" name="code" type="text" maxlength="20" required value="<%= e.code || '' %>" class="mono"></div>
+      <% } %>
       <div class="field"><label for="name" class="req">Nome</label><input id="name" name="name" type="text" maxlength="120" required value="<%= e.name || '' %>"></div>
-      <% if (t === 'units') { %><label class="check"><input type="checkbox" name="allows_fraction" value="1" <%= e.allows_fraction ? 'checked' : '' %>> Aceita quantidades fracionadas (metro, litro, kg)</label><% } %>
+      <% if (t === 'units') { %>
+        <label class="check"><input type="checkbox" name="allows_fraction" value="1" <%= e.allows_fraction ? 'checked' : '' %>> Aceita quantidades fracionadas (metro, litro, kg)</label>
+      <% } %>
       <% if (t === 'suppliers') { %>
-        <div class="field"><label for="contact">Contato</label><input id="contact" name="contact" type="text" maxlength="120" value="<%= e.contact || '' %>"></div>
-        <div class="field"><label for="semail">E-mail</label><input id="semail" name="email" type="email" maxlength="120" value="<%= e.email || '' %>"></div>
+        <div class="field"><label for="contact">Pessoa de contato</label><input id="contact" name="contact" type="text" maxlength="120" value="<%= e.contact || '' %>"></div>
+        <div class="field"><label for="semail">E-mail comercial</label><input id="semail" name="email" type="email" maxlength="120" value="<%= e.email || '' %>"></div>
         <div class="field"><label for="phone">Telefone</label><input id="phone" name="phone" type="text" maxlength="40" value="<%= e.phone || '' %>"></div>
       <% } %>
-      <div class="form-actions"><% if (editing) { %><a class="btn ghost" href="/admin/cadastros/<%= tipo %>">Cancelar</a><% } %><button class="btn"><%= editing ? 'Salvar' : 'Adicionar' %></button></div>
+      <div class="form-actions">
+        <% if (editing) { %><a class="btn ghost" href="/admin/cadastros/<%= tipo %>">Cancelar</a><% } %>
+        <button class="btn sand" type="submit"><%- icon('check') %><%= editing ? 'Salvar alterações' : 'Adicionar' %></button>
+      </div>
     </form>
   </section>
 </div>
