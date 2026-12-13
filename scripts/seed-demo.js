@@ -212,6 +212,18 @@ function seed({ db: existingDb, dbPath, reset = false, quiet = false } = {}) {
     });
     log(`Alertas gerados no histórico: ${alerts.length}`);
 
+    // Favoritos iniciais dos solicitantes no aplicativo móvel (/app)
+    const favIns = db.prepare('INSERT OR IGNORE INTO user_favorites(user_id, product_id) VALUES (?, ?)');
+    for (const sku of ['ELE-CABO-2.5-ES', 'ELE-TERM-OLHAL-6', 'ELE-DISJ-15A', 'SEG-LUVA-NITR-G', 'FIX-A4-M6x20']) {
+      favIns.run(U.sol, pid[sku]);
+    }
+    for (const sku of ['SEG-PFF2-VO', 'MAN-ACETONA', 'MAN-SELANTE-PU', 'FIX-A2-AUTO-4x25']) {
+      favIns.run(U.sol2, pid[sku]);
+    }
+    for (const sku of ['FIX-A4-M6x20', 'ELE-CABO-2.5-ES', 'SEG-LUVA-NITR-G']) {
+      favIns.run(U.admin, pid[sku]);
+    }
+
     // Mensagem do sistema para a central de notificações do administrador.
     svc.core.notify(U.admin, { type: 'sistema', title: 'Bem-vindo ao ambiente de demonstração', body: 'Todos os dados deste banco são fictícios. As notificações por e-mail estão desativadas até que um servidor SMTP seja configurado.', link: '/admin' });
   })();

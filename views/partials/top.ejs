@@ -25,6 +25,7 @@
       <% navItem('/', 'Painel', 'dashboard') %>
       <% navItem('/lojinha', 'Lojinha', 'shop') %>
       <% navItem('/solicitacoes', can('requests.manage') ? 'Solicitações' : 'Minhas solicitações', 'requests', navCounts.queue) %>
+      <% navItem('/app', 'App do Solicitante', 'smartphone') %>
     </ul>
     <% if (can('stock.view') || can('purchasing.view') || can('reports.view')) { %>
     <div class="nav-group-label">Suprimentos</div>

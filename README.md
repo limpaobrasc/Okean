@@ -42,10 +42,22 @@ Outros comandos:
 
 ```bash
 npm run demo:reset    # apaga e recria o banco de demonstração
-npm test              # roda os 22 testes automatizados
+npm test              # roda os 36 testes automatizados
+npm run backup        # gera backup online íntegro em modo WAL (data/backups/)
 npm start             # sobe o servidor sem o modo demonstração
 npm run create-admin  # cria um administrador real (pede nome, e-mail e senha)
 ```
+
+### Aplicativo Mobile / PWA do Solicitante (`/app`)
+
+O sistema inclui um **aplicativo móvel instalável (PWA)** integrado ao mesmo servidor em **`/app`** (também acessível direto pelo botão **App** na tela de login):
+
+- **Instalável na tela inicial** de celulares Android (Chrome) e iPhone/iPad (Safari) com ícone próprio, tela cheia (`standalone`), barra de navegação inferior por toque e tela de contingência caso o sinal Wi-Fi oscile dentro do casco.
+- **Operação completa para o chão de fábrica:**
+  - **Início:** indicadores rápidos, vale de retirada no balcão (`SOL-...`), alerta imediato de esclarecimentos pendentes, materiais favoritos e repetição de pedidos anteriores em 1 toque.
+  - **Catálogo ágil:** busca instantânea, filtro por categoria/saldo/favoritos (★) e busca rápida por etiqueta SKU (com suporte opcional à câmera via `BarcodeDetector`).
+  - **Sacola compartilhada:** sincronizada com a sessão da Lojinha, respeitando unidades inteiras/fracionadas, sugestão automática do último centro de custo/casco utilizado, envio imediato ou salvamento de rascunho.
+  - **Pedidos e Avisos:** linha do tempo de atendimento, chat de resposta a esclarecimentos do almoxarifado e central de notificações integrada — sem jamais expor custos financeiros (`cost_cents`).
 
 ### Roteiro sugerido para testar
 

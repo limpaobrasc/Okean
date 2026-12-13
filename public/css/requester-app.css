@@ -1,0 +1,1140 @@
+/* ==========================================================================
+   OKEAN Suprimentos · Aplicativo Mobile/PWA do Solicitante (/app)
+   Sem estilos inline (CSP style-src 'self'). Foco em operação por toque.
+   ========================================================================== */
+
+.mapp-body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: radial-gradient(circle at 50% 0%, #102a46 0%, #071525 75%);
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mapp-frame {
+  width: 100%;
+  max-width: 600px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: #f5f4ef;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .55);
+}
+
+@media (min-width: 640px) {
+  .mapp-body {
+    padding: 1rem 0;
+  }
+  .mapp-frame {
+    min-height: calc(100dvh - 2rem);
+    border-radius: 24px;
+    overflow: clip;
+    border: 1px solid rgba(201, 169, 110, .28);
+  }
+}
+
+/* ----------------------------------------------------------- topo fixo */
+.mapp-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: linear-gradient(155deg, #07182b 0%, #0e2744 100%);
+  color: #fff;
+  padding: calc(.75rem + env(safe-area-inset-top, 0px)) 1rem .8rem;
+  border-bottom: 1px solid rgba(201, 169, 110, .26);
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+
+.mapp-brand {
+  display: flex;
+  align-items: center;
+  gap: .62rem;
+  text-decoration: none;
+  color: #fff;
+  min-width: 0;
+}
+
+.mapp-brand img {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+
+.mapp-brand-txt {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.mapp-brand-txt strong {
+  font-size: .92rem;
+  letter-spacing: .16em;
+  font-weight: 800;
+  color: #fff;
+}
+
+.mapp-brand-txt span {
+  font-size: .68rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #dfc38e;
+  margin-top: .14rem;
+}
+
+.mapp-header-spacer {
+  flex: 1;
+}
+
+.mapp-head-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  background: rgba(255, 255, 255, .09);
+  border: 1px solid rgba(255, 255, 255, .18);
+  color: #e9eff6;
+  border-radius: 999px;
+  padding: .42rem .72rem;
+  font-size: .74rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background .15s ease;
+}
+
+.mapp-head-btn:hover {
+  background: rgba(255, 255, 255, .17);
+  color: #fff;
+  text-decoration: none;
+}
+
+.mapp-head-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.mapp-net-bar {
+  background: #8b2635;
+  color: #fff;
+  font-size: .78rem;
+  font-weight: 600;
+  padding: .45rem 1rem;
+  text-align: center;
+}
+
+/* ------------------------------------------------------- área principal */
+.mapp-main {
+  flex: 1;
+  padding: 1rem 1rem calc(5.6rem + env(safe-area-inset-bottom, 0px));
+}
+
+.mapp-view[hidden] {
+  display: none !important;
+}
+
+.mapp-eyebrow {
+  font-size: .68rem;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--sand-600);
+}
+
+/* ----------------------------------------------------- boas-vindas início */
+.mapp-hero {
+  background: linear-gradient(145deg, #0b2139 0%, #143456 100%);
+  color: #fff;
+  border-radius: 16px;
+  padding: 1.15rem 1.15rem 1.1rem;
+  margin-bottom: .95rem;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(201, 169, 110, .25);
+}
+
+.mapp-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .75rem;
+}
+
+.mapp-hero .mapp-eyebrow {
+  color: #dfc38e;
+}
+
+.mapp-hero h1 {
+  font-family: var(--serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+  color: #fff;
+  margin: .15rem 0 .2rem;
+  line-height: 1.12;
+}
+
+.mapp-hero p {
+  margin: 0;
+  font-size: .84rem;
+  color: rgba(235, 242, 250, .82);
+}
+
+.mapp-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: .55rem;
+  margin-top: .95rem;
+}
+
+.mapp-stat-btn {
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 12px;
+  padding: .6rem .55rem;
+  text-align: left;
+  color: #fff;
+  cursor: pointer;
+  transition: background .15s ease, transform .1s ease;
+}
+
+.mapp-stat-btn:hover {
+  background: rgba(255, 255, 255, .14);
+}
+
+.mapp-stat-btn:active {
+  transform: scale(.98);
+}
+
+.mapp-stat-num {
+  display: block;
+  font-size: 1.32rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #f3dfc0;
+}
+
+.mapp-stat-lbl {
+  display: block;
+  font-size: .7rem;
+  color: rgba(255, 255, 255, .78);
+  margin-top: .16rem;
+}
+
+/* ------------------------------------------- banner instalar app (PWA) */
+.mapp-install-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  background: #fbf6eb;
+  border: 1px solid #dcc499;
+  border-radius: 14px;
+  padding: .75rem .9rem;
+  margin-bottom: .95rem;
+}
+
+.mapp-install-banner strong {
+  display: block;
+  font-size: .84rem;
+  color: var(--navy-900);
+}
+
+.mapp-install-banner span {
+  display: block;
+  font-size: .75rem;
+  color: var(--muted);
+}
+
+/* ------------------------------------- cartões de alerta (retirada/dúvida) */
+.mapp-callout {
+  border-radius: 14px;
+  padding: .85rem .95rem;
+  margin-bottom: .85rem;
+  border: 1px solid transparent;
+}
+
+.mapp-callout.warn {
+  background: #fff8e7;
+  border-color: #e4c17a;
+}
+
+.mapp-callout.ready {
+  background: #eaf7f0;
+  border-color: #9ad0b3;
+}
+
+.mapp-callout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .4rem;
+}
+
+.mapp-callout-title {
+  font-size: .84rem;
+  font-weight: 800;
+  color: var(--navy-900);
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.mapp-callout-title svg {
+  width: 17px;
+  height: 17px;
+}
+
+.mapp-pickup-ticket {
+  background: #fff;
+  border: 1px dashed #6eb38e;
+  border-radius: 11px;
+  padding: .65rem .8rem;
+  margin-top: .5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  cursor: pointer;
+}
+
+.mapp-pickup-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 800;
+  font-size: .92rem;
+  color: #0e5a36;
+}
+
+.mapp-pickup-meta {
+  font-size: .75rem;
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------- seções e títulos */
+.mapp-sec {
+  margin-bottom: 1.15rem;
+}
+
+.mapp-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .55rem;
+}
+
+.mapp-sec-head h2 {
+  font-size: .95rem;
+  font-weight: 800;
+  color: var(--navy-900);
+  margin: 0;
+  letter-spacing: -.01em;
+}
+
+.mapp-link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--sand-600);
+  font-size: .78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mapp-link-btn:hover {
+  text-decoration: underline;
+}
+
+/* ------------------------------------------- busca e filtros por toque */
+.mapp-search-row {
+  display: flex;
+  gap: .5rem;
+  margin-bottom: .65rem;
+}
+
+.mapp-search-box {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.mapp-search-box svg {
+  position: absolute;
+  left: .8rem;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.mapp-search-box input {
+  width: 100%;
+  padding: .68rem 2.2rem .68rem 2.45rem;
+  border-radius: 12px;
+  border: 1px solid #d4d8de;
+  background: #fff;
+  font-size: .92rem;
+  min-height: 44px;
+}
+
+.mapp-search-clear {
+  position: absolute;
+  right: .45rem;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: #eef1f5;
+  color: var(--ink);
+  border-radius: 999px;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mapp-scan-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  min-height: 44px;
+  padding: 0 .85rem;
+  border-radius: 12px;
+  border: 1px solid #cfd5dd;
+  background: #fff;
+  color: var(--navy-900);
+  font-weight: 700;
+  font-size: .8rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mapp-scan-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mapp-chips {
+  display: flex;
+  gap: .42rem;
+  overflow-x: auto;
+  padding-bottom: .35rem;
+  margin-bottom: .75rem;
+  scrollbar-width: none;
+}
+
+.mapp-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.mapp-chip {
+  border: 1px solid #d6dbe2;
+  background: #fff;
+  color: var(--navy-800);
+  border-radius: 999px;
+  padding: .42rem .82rem;
+  font-size: .78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: .32rem;
+  transition: all .14s ease;
+}
+
+.mapp-chip.is-active {
+  background: var(--navy-900);
+  border-color: var(--navy-900);
+  color: #fff;
+}
+
+/* ------------------------------------------- cartões de item do catálogo */
+.mapp-list {
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+}
+
+.mapp-item-card {
+  background: #fff;
+  border: 1px solid #e2e5ea;
+  border-radius: 14px;
+  padding: .85rem .9rem;
+  box-shadow: 0 2px 8px rgba(7, 24, 43, .04);
+}
+
+.mapp-item-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.mapp-sku-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .38rem;
+  margin-bottom: .25rem;
+}
+
+.mapp-sku {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .71rem;
+  font-weight: 700;
+  background: #eef2f6;
+  color: var(--navy-800);
+  padding: .14rem .45rem;
+  border-radius: 6px;
+}
+
+.mapp-cat-tag {
+  font-size: .7rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.mapp-item-name {
+  font-size: .95rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  margin: 0 0 .2rem;
+  line-height: 1.28;
+}
+
+.mapp-item-desc {
+  font-size: .78rem;
+  color: var(--muted);
+  margin: 0 0 .5rem;
+  line-height: 1.35;
+}
+
+.mapp-fav-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #fafaf9;
+  color: #9aa3af;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all .15s ease;
+}
+
+.mapp-fav-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mapp-fav-btn.is-fav {
+  background: #fdf6e7;
+  border-color: #dfc38e;
+  color: #c59237;
+}
+
+.mapp-fav-btn.is-fav svg {
+  fill: currentColor;
+}
+
+.mapp-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  margin-top: .45rem;
+  padding-top: .55rem;
+  border-top: 1px solid #f0f2f5;
+}
+
+.mapp-stock-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  font-size: .76rem;
+}
+
+.mapp-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: .16rem .5rem;
+  border-radius: 999px;
+  font-size: .71rem;
+  font-weight: 700;
+}
+
+.mapp-pill.ok { background: #e8f6ee; color: #146c43; }
+.mapp-pill.low { background: #fff4db; color: #946200; }
+.mapp-pill.out { background: #fdebec; color: #9e232c; }
+.mapp-pill.info { background: #e9f0f8; color: #19487a; }
+.mapp-pill.neutral { background: #eceff3; color: #485465; }
+
+.mapp-loc {
+  font-size: .72rem;
+  color: var(--muted);
+}
+
+/* ------------------------------------------- controle rápido de quantidade */
+.mapp-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #cfd6df;
+  border-radius: 10px;
+  background: #f9fafb;
+  overflow: hidden;
+  height: 38px;
+}
+
+.mapp-step-btn {
+  width: 36px;
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: var(--navy-900);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mapp-step-btn:hover {
+  background: #edf1f6;
+}
+
+.mapp-step-input {
+  width: 50px;
+  height: 38px;
+  border: 0;
+  border-left: 1px solid #e3e7ed;
+  border-right: 1px solid #e3e7ed;
+  background: #fff;
+  text-align: center;
+  font-size: .86rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  padding: 0 .2rem;
+}
+
+.mapp-add-btn {
+  min-height: 38px;
+  padding: 0 .85rem;
+  border-radius: 10px;
+  border: 1px solid var(--navy-900);
+  background: var(--navy-900);
+  color: #fff;
+  font-size: .79rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+}
+
+.mapp-add-btn:hover {
+  background: var(--navy-800);
+}
+
+/* ----------------------------- barra flutuante da sacola sobre o catálogo */
+.mapp-bag-float {
+  position: sticky;
+  bottom: .5rem;
+  margin-top: .85rem;
+  background: var(--navy-900);
+  color: #fff;
+  border-radius: 14px;
+  padding: .72rem .95rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  box-shadow: 0 12px 28px rgba(7, 24, 43, .36);
+  border: 1px solid rgba(201, 169, 110, .4);
+  z-index: 20;
+}
+
+.mapp-bag-float strong {
+  font-size: .86rem;
+  color: #fff;
+}
+
+.mapp-bag-float small {
+  display: block;
+  font-size: .72rem;
+  color: #dfc38e;
+}
+
+/* ------------------------------------------- cartões de pedidos e sacola */
+.mapp-order-card {
+  background: #fff;
+  border: 1px solid #e2e5ea;
+  border-radius: 14px;
+  padding: .85rem .95rem;
+  display: flex;
+  flex-direction: column;
+  gap: .42rem;
+}
+
+.mapp-order-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.mapp-order-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 800;
+  font-size: .86rem;
+  color: var(--navy-900);
+}
+
+.mapp-order-proj {
+  font-size: .84rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.mapp-order-preview {
+  font-size: .78rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mapp-order-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-top: .42rem;
+  border-top: 1px solid #f1f3f6;
+  font-size: .74rem;
+  color: var(--muted);
+}
+
+.mapp-order-btns {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.mapp-mini-btn {
+  border: 1px solid #d4dae2;
+  background: #f9fafb;
+  color: var(--navy-900);
+  border-radius: 8px;
+  padding: .3rem .62rem;
+  font-size: .74rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+}
+
+.mapp-mini-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.mapp-mini-btn.primary {
+  background: var(--navy-900);
+  border-color: var(--navy-900);
+  color: #fff;
+}
+
+/* ------------------------------------------- formulário de envio na sacola */
+.mapp-form-card {
+  background: #fff;
+  border: 1px solid #e2e5ea;
+  border-radius: 14px;
+  padding: 1rem;
+  margin-top: .85rem;
+}
+
+.mapp-form-card h3 {
+  margin: 0 0 .7rem;
+  font-size: .95rem;
+  color: var(--navy-900);
+}
+
+.mapp-submit-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: .55rem;
+  margin-top: .85rem;
+}
+
+.mapp-draft-banner {
+  background: #eef4fb;
+  border: 1px solid #bfd5ef;
+  border-radius: 12px;
+  padding: .65rem .85rem;
+  margin-bottom: .75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  font-size: .8rem;
+  color: #163d6b;
+}
+
+/* ------------------------------------------- avisos e perfil na aba avisos */
+.mapp-notif-card {
+  background: #fff;
+  border: 1px solid #e2e5ea;
+  border-radius: 13px;
+  padding: .8rem .9rem;
+  cursor: pointer;
+  transition: border-color .15s ease;
+}
+
+.mapp-notif-card.is-unread {
+  border-left: 4px solid var(--sand-500);
+  background: #fffdf8;
+}
+
+.mapp-notif-title {
+  font-size: .86rem;
+  font-weight: 700;
+  color: var(--navy-900);
+  margin-bottom: .18rem;
+}
+
+.mapp-notif-body {
+  font-size: .79rem;
+  color: var(--muted);
+  margin-bottom: .3rem;
+}
+
+.mapp-notif-time {
+  font-size: .71rem;
+  color: #7b8494;
+}
+
+.mapp-profile-card {
+  background: #fff;
+  border: 1px solid #e2e5ea;
+  border-radius: 14px;
+  padding: .95rem;
+  margin-top: 1.1rem;
+}
+
+.mapp-empty {
+  background: #fff;
+  border: 1px dashed #d5dbe3;
+  border-radius: 14px;
+  padding: 1.6rem 1.1rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.mapp-empty strong {
+  display: block;
+  color: var(--navy-900);
+  font-size: .95rem;
+  margin-bottom: .25rem;
+}
+
+/* ------------------------------------------- barra de abas inferior fixa */
+.mapp-tabbar {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 600px;
+  background: rgba(255, 255, 255, .97);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid #dde2e9;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: .32rem .25rem calc(.35rem + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+}
+
+@media (min-width: 640px) {
+  .mapp-tabbar {
+    border-bottom-left-radius: 24px;
+    border-bottom-right-radius: 24px;
+    bottom: 1rem;
+    border-left: 1px solid rgba(201, 169, 110, .28);
+    border-right: 1px solid rgba(201, 169, 110, .28);
+    border-bottom: 1px solid rgba(201, 169, 110, .28);
+  }
+}
+
+.mapp-tab {
+  border: 0;
+  background: transparent;
+  color: #647082;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .18rem;
+  padding: .35rem .15rem;
+  font-size: .68rem;
+  font-weight: 700;
+  cursor: pointer;
+  position: relative;
+  min-height: 48px;
+}
+
+.mapp-tab svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.85;
+}
+
+.mapp-tab[aria-selected="true"] {
+  color: var(--navy-900);
+}
+
+.mapp-tab[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  top: -.32rem;
+  width: 26px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--sand-500);
+}
+
+.mapp-tab-badge {
+  position: absolute;
+  top: .15rem;
+  right: calc(50% - 20px);
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--navy-900);
+  color: #fff;
+  font-size: .64rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mapp-tab-badge.alert {
+  background: #b8332a;
+}
+
+.mapp-tab-badge[hidden] {
+  display: none !important;
+}
+
+/* ------------------------------------------- modal / gaveta de detalhes */
+.mapp-sheet {
+  width: min(560px, 100vw);
+  max-height: 88dvh;
+  margin: auto auto 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  padding: 0;
+  background: #f7f6f2;
+  color: var(--ink);
+  box-shadow: 0 -16px 48px rgba(0, 0, 0, .35);
+}
+
+@media (min-width: 640px) {
+  .mapp-sheet {
+    margin: auto;
+    border-radius: 18px;
+  }
+}
+
+.mapp-sheet::backdrop {
+  background: rgba(7, 20, 36, .62);
+}
+
+.mapp-sheet-head {
+  position: sticky;
+  top: 0;
+  background: #fff;
+  padding: .9rem 1.05rem;
+  border-bottom: 1px solid #e4e7ec;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  z-index: 5;
+}
+
+.mapp-sheet-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--navy-900);
+}
+
+.mapp-sheet-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid #dfe3e8;
+  background: #f5f7fa;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
+.mapp-sheet-body {
+  padding: 1rem 1.05rem 1.4rem;
+  overflow-y: auto;
+  max-height: calc(88dvh - 60px);
+}
+
+.mapp-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: .35rem;
+  margin: .75rem 0 1rem;
+}
+
+.mapp-step-dot {
+  background: #e6eaef;
+  border-radius: 8px;
+  padding: .42rem .3rem;
+  text-align: center;
+  font-size: .67rem;
+  font-weight: 700;
+  color: #687385;
+}
+
+.mapp-step-dot.done {
+  background: #dfeee6;
+  color: #145e3a;
+}
+
+.mapp-step-dot.current {
+  background: var(--navy-900);
+  color: #fff;
+}
+
+.mapp-msg-list {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  margin: .6rem 0;
+}
+
+.mapp-msg {
+  background: #fff;
+  border: 1px solid #e2e6ec;
+  border-radius: 12px;
+  padding: .65rem .8rem;
+  font-size: .81rem;
+}
+
+.mapp-msg.mine {
+  background: #eef4fb;
+  border-color: #c7dcf4;
+}
+
+.mapp-msg-meta {
+  font-size: .7rem;
+  color: var(--muted);
+  margin-bottom: .2rem;
+  font-weight: 600;
+}
+
+.mapp-video {
+  width: 100%;
+  max-height: 220px;
+  border-radius: 12px;
+  background: #07182b;
+  object-fit: cover;
+  margin-bottom: .65rem;
+}
+
+/* ------------------------------------------- toast de feedback rápido */
+.mapp-toast {
+  position: fixed;
+  bottom: calc(4.8rem + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 2rem));
+  background: #0d2540;
+  color: #fff;
+  padding: .7rem .95rem;
+  border-radius: 12px;
+  font-size: .82rem;
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+  z-index: 80;
+  border-left: 4px solid var(--sand-500);
+}
+
+.mapp-toast.error {
+  background: #691922;
+  border-left-color: #f3a6ad;
+}
+
+.mapp-toast.warn {
+  background: #5c4308;
+  border-left-color: #f5cf76;
+}
+
+/* -------------------------------------------------------- tela offline */
+.mapp-offline-wrap {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.mapp-offline-card {
+  max-width: 400px;
+  width: 100%;
+  background: #fff;
+  border-radius: 20px;
+  padding: 2rem 1.6rem;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+}
+
+.mapp-offline-icon {
+  border-radius: 18px;
+  margin-bottom: .9rem;
+}
+
+.mapp-offline-title {
+  font-family: var(--serif);
+  font-size: 1.7rem;
+  color: var(--navy-900);
+  margin: .2rem 0 .5rem;
+}
+
+.mapp-muted {
+  color: var(--muted);
+  font-size: .88rem;
+  margin-bottom: 1.2rem;
+}
+
+.mapp-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-top: .85rem;
+  font-size: .78rem;
+  color: var(--muted);
+}

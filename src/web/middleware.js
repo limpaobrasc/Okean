@@ -6,7 +6,7 @@ const { ServiceError, str, scalar, safeInternalPath } = require('../util');
 
 const MAX_SESSION_LIFETIME_MS = 24 * 3600e3;
 const SENSITIVE_FIELDS = new Set(['_csrf', '_psid', 'password', 'password_confirm', 'current', 'new_password']);
-const KNOWN_AUTH_PREFIXES = ['/lojinha', '/solicitacoes', '/estoque', '/compras', '/relatorios', '/notificacoes', '/admin', '/conta'];
+const KNOWN_AUTH_PREFIXES = ['/app', '/lojinha', '/solicitacoes', '/estoque', '/compras', '/relatorios', '/notificacoes', '/admin', '/conta'];
 
 /** Armazena sessões no próprio SQLite. */
 class SqliteStore extends session.Store {
@@ -54,18 +54,24 @@ class SqliteStore extends session.Store {
   touch(sid, sess, cb) { this.set(sid, sess, cb); }
 }
 
+function isAppJsonReq(req) {
+  return req.path && (req.path === '/app/api' || req.path.startsWith('/app/api/'));
+}
+
 function csrf(req, res, next) {
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
     const expected = req.session && req.session.csrf;
     const token = scalar((req.body && req.body._csrf) || req.get('x-csrf-token'));
     if (!expected || !token) {
       res.locals.csrfToken = expected || '';
+      if (isAppJsonReq(req)) return res.status(403).json({ ok: false, error: 'Sessão expirada. Recarregue o aplicativo e tente novamente.' });
       return res.status(403).render('error', { title: 'Sessão expirada', status: 403, message: 'O formulário expirou. Volte, recarregue a página e tente novamente.' });
     }
     const a = Buffer.from(String(token));
     const b = Buffer.from(String(expected));
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
       res.locals.csrfToken = expected;
+      if (isAppJsonReq(req)) return res.status(403).json({ ok: false, error: 'Sessão expirada. Recarregue o aplicativo e tente novamente.' });
       return res.status(403).render('error', { title: 'Sessão expirada', status: 403, message: 'O formulário expirou. Volte, recarregue a página e tente novamente.' });
     }
     res.locals.csrfToken = expected;
@@ -93,6 +99,9 @@ function flash(req, res, next) {
 
 function requireAuth(req, res, next) {
   if (!req.user) {
+    if (isAppJsonReq(req)) {
+      return res.status(401).json({ ok: false, error: 'Sua sessão expirou. Entre novamente.', loginUrl: '/entrar?destino=app' });
+    }
     if (req.method === 'GET') {
       const target = safeInternalPath(req.originalUrl, '');
       if (target && (target === '/' || KNOWN_AUTH_PREFIXES.some((p) => target === p || target.startsWith(p + '/') || target.startsWith(p + '?')))) {

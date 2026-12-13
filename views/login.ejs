@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Entrar · <%= appName %></title>
   <link rel="icon" href="/static/img/logo-mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/img/app-icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#091b30">
   <link rel="preload" href="/static/img/yacht.jpg" as="image">
   <link rel="stylesheet" href="/static/css/app.css">
   <script src="/static/js/app.js" defer></script>
@@ -30,9 +33,11 @@
           <div class="flash error" role="alert"><%- icon('alert') %><div class="flash-body"><%= loginError %></div></div>
         <% } %>
         <% for (const f of flash) { %><div class="flash <%= f.type %>" role="status"><div class="flash-body"><%= f.message %></div></div><% } %>
+        <% const wantApp = typeof destino !== 'undefined' && destino === 'app'; %>
         <form method="post" action="/entrar" class="stack" novalidate>
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <% if (typeof previewSid !== 'undefined' && previewSid) { %><input type="hidden" name="_psid" value="<%= previewSid %>"><% } %>
+          <% if (wantApp) { %><input type="hidden" name="destino" value="app"><% } %>
           <div class="field">
             <label for="email" class="req">E-mail</label>
             <input id="email" name="email" type="email" maxlength="200" autocomplete="username" required value="<%= email %>" autofocus placeholder="voce@empresa.com.br">
@@ -44,7 +49,10 @@
               <button type="button" class="pw-toggle" data-toggle-pw="password" aria-pressed="false">Mostrar</button>
             </div>
           </div>
-          <button class="btn sand block" type="submit">Entrar</button>
+          <button class="btn sand block" type="submit"><%= wantApp ? 'Entrar no App do Solicitante' : 'Entrar' %></button>
+          <% if (!wantApp) { %>
+            <button class="btn secondary block" type="submit" name="destino" value="app"><%- icon('smartphone') %>Entrar no App do Solicitante</button>
+          <% } %>
         </form>
         <% if (typeof emptyDb !== 'undefined' && emptyDb) { %>
           <div class="demo-box" role="region" aria-label="Inicialização de demonstração">
@@ -60,7 +68,7 @@
         <% if (demoUsers.length) { %>
           <details class="demo-box" open>
             <summary><strong>Ambiente de demonstração</strong> — acesso rápido</summary>
-            <p class="mt">Senha de todos: <% if (process.env.DEMO_PASSWORD) { %>definida em <code>DEMO_PASSWORD</code><% } else { %><code>Okean#Demo2026</code><% } %>. Entre direto com 1 clique:</p>
+            <p class="mt">Senha de todos: <% if (process.env.DEMO_PASSWORD) { %>definida em <code>DEMO_PASSWORD</code><% } else { %><code>Okean#Demo2026</code><% } %>. Entre no painel ou direto no <strong>App</strong>:</p>
             <table>
               <tbody>
               <% for (const d of demoUsers) { %>
@@ -75,7 +83,8 @@
                       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                       <% if (typeof previewSid !== 'undefined' && previewSid) { %><input type="hidden" name="_psid" value="<%= previewSid %>"><% } %>
                       <input type="hidden" name="email" value="<%= d.email %>">
-                      <button type="submit" class="btn xs">Entrar</button>
+                      <button type="submit" class="btn xs">Painel</button>
+                      <button type="submit" name="destino" value="app" class="btn sand xs" title="Abrir App Mobile do Solicitante">App</button>
                     </form>
                   </td>
                 </tr>

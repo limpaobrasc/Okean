@@ -20,25 +20,28 @@ module.exports = function authRoutes(svc, { demoMode, cookieOptions }) {
 
   const finishLogin = (req, res, next, u, extraAudit = null) => {
     limiter.reset(req);
-    const returnTo = req.session.returnTo;
+    const wantApp = req.body.destino === 'app' || req.query.destino === 'app';
+    const fallback = wantApp ? '/app' : '/';
+    const returnTo = wantApp ? '/app' : req.session.returnTo;
     req.session.regenerate((err) => {
       if (err) return next(err);
       req.session.userId = u.id;
       req.session.loginAt = Date.now();
       svc.core.audit(u.id, 'login.sucesso', 'user', u.id, extraAudit, req.ip);
-      res.redirect(safeInternalPath(returnTo, '/'));
+      res.redirect(safeInternalPath(returnTo, fallback));
     });
   };
 
   r.get('/entrar', (req, res) => {
-    if (req.user) return res.redirect('/');
-    res.render('login', { title: 'Entrar', email: '', ...loginState() });
+    if (req.user) return res.redirect(req.query.destino === 'app' ? '/app' : '/');
+    res.render('login', { title: 'Entrar', email: '', destino: req.query.destino === 'app' ? 'app' : '', ...loginState() });
   });
 
   r.post('/entrar', (req, res, next) => {
     const email = str(req.body.email, 200);
+    const destino = req.body.destino === 'app' ? 'app' : '';
     const render = (msg, status = 401) => {
-      res.status(status).render('login', { title: 'Entrar', email, loginError: msg, ...loginState() });
+      res.status(status).render('login', { title: 'Entrar', email, destino, loginError: msg, ...loginState() });
     };
     if (!limiter.check(req)) return render('Muitas tentativas. Aguarde 15 minutos e tente novamente.', 429);
     const u = svc.users.authenticate(email, req.body.password);

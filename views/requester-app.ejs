@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#091b30">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="OKEAN App">
+  <title>App do Solicitante · <%= appName %></title>
+  <link rel="icon" href="/static/img/logo-mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/img/app-icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/requester-app.css">
+  <script src="/static/js/requester-app.js" defer></script>
+</head>
+<body class="mapp-body"
+      data-csrf="<%= csrfToken %>"
+      data-psid="<%= typeof previewSid !== 'undefined' ? previewSid : '' %>"
+      data-initial-tab="<%= initialTab %>"
+      data-initial-order="<%= initialOrderId %>">
+
+<div class="mapp-frame" id="mapp">
+  <header class="mapp-header">
+    <a class="mapp-brand" href="/app" data-nav-tab="inicio">
+      <img src="/static/img/app-icon-192.png" alt="" width="38" height="38">
+      <span class="mapp-brand-txt">
+        <strong><%= orgName.split(' ')[0].toUpperCase() %></strong>
+        <span>App Solicitante</span>
+      </span>
+    </a>
+    <span class="mapp-header-spacer"></span>
+    <button type="button" class="mapp-head-btn" id="btn-install-top" hidden title="Instalar aplicativo no celular">
+      <%- icon('download') %><span>Instalar</span>
+    </button>
+    <a class="mapp-head-btn" href="<%= previewSid ? '/?_psid=' + encodeURIComponent(previewSid) : '/' %>" title="Alternar para o painel web completo">
+      <%- icon('dashboard') %><span>Web</span>
+    </a>
+  </header>
+
+  <div class="mapp-net-bar" id="mapp-offline-banner" role="status" hidden>
+    Sem conexão Wi-Fi — aguardando sinal para sincronizar com o almoxarifado…
+  </div>
+
+  <main class="mapp-main" id="mapp-main">
+    <!-- ==================== ABA 1: INÍCIO ==================== -->
+    <section class="mapp-view" id="view-inicio" role="tabpanel" aria-labelledby="tab-inicio">
+      <div class="mapp-hero">
+        <div class="mapp-hero-top">
+          <div>
+            <div class="mapp-eyebrow"><%= ROLES[user.role] %><%= user.department ? ' · ' + user.department : '' %></div>
+            <h1>Olá, <%= user.name.split(' ')[0] %>.</h1>
+            <p>Solicite materiais para o seu casco ou centro de custo e acompanhe a separação no balcão.</p>
+          </div>
+        </div>
+        <div class="mapp-hero-stats">
+          <button type="button" class="mapp-stat-btn" data-go-orders="ativos">
+            <span class="mapp-stat-num" id="stat-active"><%= summary.activeCount %></span>
+            <span class="mapp-stat-lbl">Em andamento</span>
+          </button>
+          <button type="button" class="mapp-stat-btn" data-go-orders="retirada">
+            <span class="mapp-stat-num" id="stat-pickup"><%= summary.pickupCount %></span>
+            <span class="mapp-stat-lbl">Prontos p/ retirar</span>
+          </button>
+          <button type="button" class="mapp-stat-btn" data-go-orders="rascunhos">
+            <span class="mapp-stat-num" id="stat-draft"><%= summary.draftCount %></span>
+            <span class="mapp-stat-lbl">Rascunhos</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mapp-install-banner" id="pwa-banner" hidden>
+        <div>
+          <strong>Instalar OKEAN App na tela inicial</strong>
+          <span>Acesso rápido em tela cheia direto do celular no estaleiro.</span>
+        </div>
+        <button type="button" class="btn xs sand" id="btn-install-banner">Instalar</button>
+      </div>
+
+      <div id="home-clarify-box" hidden></div>
+      <div id="home-pickup-box" hidden></div>
+
+      <div class="mapp-sec">
+        <div class="mapp-sec-head">
+          <h2>Meus materiais favoritos</h2>
+          <button type="button" class="mapp-link-btn" data-go-catalog-fav="1">Ver no catálogo →</button>
+        </div>
+        <div class="mapp-list" id="home-favorites-list">
+          <div class="mapp-empty">Carregando favoritos…</div>
+        </div>
+      </div>
+
+      <div class="mapp-sec">
+        <div class="mapp-sec-head">
+          <h2>Últimas solicitações (repetir em 1 toque)</h2>
+          <button type="button" class="mapp-link-btn" data-nav-tab="pedidos">Ver todas →</button>
+        </div>
+        <div class="mapp-list" id="home-recent-list">
+          <div class="mapp-empty">Carregando solicitações…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 2: CATÁLOGO ==================== -->
+    <section class="mapp-view" id="view-catalogo" role="tabpanel" aria-labelledby="tab-catalogo" hidden>
+      <div class="mapp-search-row">
+        <div class="mapp-search-box">
+          <%- icon('search') %>
+          <input type="search" id="cat-search" placeholder="Buscar peça, SKU ou prateleira…" autocomplete="off" aria-label="Buscar materiais">
+          <button type="button" class="mapp-search-clear" id="cat-search-clear" aria-label="Limpar busca" hidden>×</button>
+        </div>
+        <button type="button" class="mapp-scan-btn" id="btn-open-scan" title="Ler ou digitar código SKU">
+          <%- icon('scan') %><span>SKU</span>
+        </button>
+      </div>
+
+      <div class="mapp-chips" id="cat-filter-chips" role="toolbar" aria-label="Filtros do catálogo">
+        <button type="button" class="mapp-chip is-active" data-cat-id="">Todos</button>
+        <button type="button" class="mapp-chip" id="chip-fav" data-toggle-fav="1">★ Favoritos</button>
+        <button type="button" class="mapp-chip" id="chip-avail" data-toggle-avail="1">Com saldo</button>
+      </div>
+
+      <div class="mapp-list" id="catalog-list" aria-live="polite">
+        <div class="mapp-empty">Carregando catálogo…</div>
+      </div>
+
+      <div class="mapp-pager" id="catalog-pager" hidden>
+        <button type="button" class="mapp-mini-btn" id="cat-prev">← Anterior</button>
+        <span id="cat-page-info">Página 1</span>
+        <button type="button" class="mapp-mini-btn" id="cat-next">Próxima →</button>
+      </div>
+
+      <div class="mapp-bag-float" id="catalog-bag-bar" hidden>
+        <div>
+          <strong id="catalog-bag-label">0 itens na sacola</strong>
+          <small>Toque para revisar centro de custo e enviar</small>
+        </div>
+        <button type="button" class="btn sand xs" data-nav-tab="sacola">Abrir sacola →</button>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 3: SACOLA ==================== -->
+    <section class="mapp-view" id="view-sacola" role="tabpanel" aria-labelledby="tab-sacola" hidden>
+      <div class="mapp-sec-head">
+        <h2>Minha sacola de solicitação</h2>
+        <button type="button" class="mapp-link-btn" id="btn-clear-bag" hidden>Esvaziar sacola</button>
+      </div>
+
+      <div class="mapp-draft-banner" id="bag-draft-banner" hidden>
+        <span id="bag-draft-text">Editando rascunho</span>
+      </div>
+
+      <div class="mapp-list" id="bag-items-list">
+        <div class="mapp-empty">
+          <strong>Sua sacola está vazia</strong>
+          Adicione materiais pelo Catálogo ou repita um pedido anterior em 1 toque.
+        </div>
+      </div>
+
+      <form class="mapp-form-card" id="bag-submit-form" hidden novalidate>
+        <h3>Destino do material</h3>
+        <div class="field">
+          <label for="bag-cc">Centro de custo</label>
+          <select id="bag-cc" name="cost_center_id">
+            <option value="">Selecione o centro de custo…</option>
+          </select>
+        </div>
+        <div class="field mt">
+          <label for="bag-project">Projeto / Embarcação (casco)</label>
+          <input type="text" id="bag-project" name="project" maxlength="120" placeholder="Ex.: OKEAN 57 — Casco 14">
+          <div class="help">Informe o centro de custo, o casco/projeto ou ambos.</div>
+        </div>
+        <div class="field mt">
+          <label for="bag-just">Aplicação / Observação para o almoxarifado</label>
+          <textarea id="bag-just" name="justification" rows="2" maxlength="1000" placeholder="Ex.: Montagem elétrica da casa de máquinas"></textarea>
+        </div>
+        <div class="mapp-submit-row">
+          <button type="submit" class="btn sand block" data-submit-intent="enviar">
+            <%- icon('send') %><span>Enviar solicitação ao almoxarifado</span>
+          </button>
+          <button type="submit" class="btn secondary block" data-submit-intent="rascunho">
+            Salvar como rascunho
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ==================== ABA 4: PEDIDOS ==================== -->
+    <section class="mapp-view" id="view-pedidos" role="tabpanel" aria-labelledby="tab-pedidos" hidden>
+      <div class="mapp-sec-head">
+        <h2>Minhas solicitações</h2>
+      </div>
+
+      <div class="mapp-search-row">
+        <div class="mapp-search-box">
+          <%- icon('search') %>
+          <input type="search" id="orders-search" placeholder="Código SOL-, casco ou material…" autocomplete="off" aria-label="Filtrar solicitações">
+        </div>
+      </div>
+
+      <div class="mapp-chips" id="orders-filter-chips" role="toolbar" aria-label="Status dos pedidos">
+        <button type="button" class="mapp-chip is-active" data-order-filter="ativos">Em andamento</button>
+        <button type="button" class="mapp-chip" data-order-filter="retirada">Prontos p/ retirar</button>
+        <button type="button" class="mapp-chip" data-order-filter="esclarecer">Dúvidas</button>
+        <button type="button" class="mapp-chip" data-order-filter="rascunhos">Rascunhos</button>
+        <button type="button" class="mapp-chip" data-order-filter="todos">Todos</button>
+      </div>
+
+      <div class="mapp-list" id="orders-list" aria-live="polite">
+        <div class="mapp-empty">Carregando solicitações…</div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 5: AVISOS E CONTA ==================== -->
+    <section class="mapp-view" id="view-avisos" role="tabpanel" aria-labelledby="tab-avisos" hidden>
+      <div class="mapp-sec-head">
+        <h2>Avisos do almoxarifado</h2>
+        <button type="button" class="mapp-link-btn" id="btn-mark-all-read">Marcar todos como lidos</button>
+      </div>
+
+      <div class="mapp-list" id="notifs-list">
+        <div class="mapp-empty">Carregando avisos…</div>
+      </div>
+
+      <div class="mapp-profile-card">
+        <div class="mapp-eyebrow">Conta conectada</div>
+        <p class="mt"><strong><%= user.name %></strong><br><span class="muted"><%= user.email %> · <%= ROLES[user.role] %></span></p>
+        <div class="actions mt">
+          <a class="btn secondary xs" href="<%= previewSid ? '/conta?_psid=' + encodeURIComponent(previewSid) : '/conta' %>">Alterar senha</a>
+          <a class="btn secondary xs" href="<%= previewSid ? '/?_psid=' + encodeURIComponent(previewSid) : '/' %>">Painel Web</a>
+          <form method="post" action="/sair" class="inline-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <% if (typeof previewSid !== 'undefined' && previewSid) { %><input type="hidden" name="_psid" value="<%= previewSid %>"><% } %>
+            <button type="submit" class="btn ghost xs"><%- icon('logout') %>Sair</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== NAVEGAÇÃO INFERIOR ==================== -->
+  <nav class="mapp-tabbar" role="tablist" aria-label="Navegação do aplicativo">
+    <button type="button" class="mapp-tab" role="tab" id="tab-inicio" data-tab="inicio" aria-selected="true">
+      <%- icon('home') %><span>Início</span>
+    </button>
+    <button type="button" class="mapp-tab" role="tab" id="tab-catalogo" data-tab="catalogo" aria-selected="false">
+      <%- icon('shop') %><span>Catálogo</span>
+    </button>
+    <button type="button" class="mapp-tab" role="tab" id="tab-sacola" data-tab="sacola" aria-selected="false">
+      <%- icon('cart') %><span>Sacola</span>
+      <span class="mapp-tab-badge" id="badge-bag" <%= cartCount ? '' : 'hidden' %>><%= cartCount %></span>
+    </button>
+    <button type="button" class="mapp-tab" role="tab" id="tab-pedidos" data-tab="pedidos" aria-selected="false">
+      <%- icon('requests') %><span>Pedidos</span>
+      <span class="mapp-tab-badge alert" id="badge-orders" <%= (summary.clarifyCount + summary.pickupCount) ? '' : 'hidden' %>><%= summary.clarifyCount + summary.pickupCount %></span>
+    </button>
+    <button type="button" class="mapp-tab" role="tab" id="tab-avisos" data-tab="avisos" aria-selected="false">
+      <%- icon('bell') %><span>Avisos</span>
+      <span class="mapp-tab-badge alert" id="badge-unread" <%= summary.unreadCount ? '' : 'hidden' %>><%= summary.unreadCount > 99 ? '99+' : summary.unreadCount %></span>
+    </button>
+  </nav>
+</div>
+
+<!-- ==================== GAVETA: DETALHE DO PEDIDO ==================== -->
+<dialog class="mapp-sheet" id="sheet-order" aria-labelledby="sheet-order-title">
+  <div class="mapp-sheet-head">
+    <h3 id="sheet-order-title">Solicitação</h3>
+    <button type="button" class="mapp-sheet-close" data-close-sheet="sheet-order" aria-label="Fechar">×</button>
+  </div>
+  <div class="mapp-sheet-body" id="sheet-order-body"></div>
+</dialog>
+
+<!-- ==================== GAVETA: BUSCA / LEITOR DE SKU ==================== -->
+<dialog class="mapp-sheet" id="sheet-scan" aria-labelledby="sheet-scan-title">
+  <div class="mapp-sheet-head">
+    <h3 id="sheet-scan-title">Localizar por código SKU</h3>
+    <button type="button" class="mapp-sheet-close" data-close-sheet="sheet-scan" aria-label="Fechar">×</button>
+  </div>
+  <div class="mapp-sheet-body">
+    <video id="scan-video" class="mapp-video" playsinline muted hidden></video>
+    <p class="muted" id="scan-hint">Digite o código da etiqueta da prateleira (ex.: <code>FIX-A4-M6x20</code>) ou use a câmera quando disponível.</p>
+    <form id="scan-form" class="stack mt">
+      <div class="field">
+        <label for="scan-sku-input">Código SKU / Etiqueta</label>
+        <input type="text" id="scan-sku-input" placeholder="Ex.: ELE-CABO-2.5-ES" autocomplete="off" required>
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn sand">Localizar item</button>
+        <button type="button" class="btn secondary" id="btn-start-camera" hidden>Ler com câmera</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- ==================== GAVETA: DICA DE INSTALAÇÃO iOS ==================== -->
+<dialog class="mapp-sheet" id="sheet-install-tip" aria-labelledby="sheet-install-title">
+  <div class="mapp-sheet-head">
+    <h3 id="sheet-install-title">Instalar na tela inicial</h3>
+    <button type="button" class="mapp-sheet-close" data-close-sheet="sheet-install-tip" aria-label="Fechar">×</button>
+  </div>
+  <div class="mapp-sheet-body">
+    <p>Para abrir o <strong>OKEAN App</strong> em tela cheia como aplicativo nativo no celular:</p>
+    <ul>
+      <li><strong>No iPhone / iPad (Safari):</strong> toque no ícone <strong>Compartilhar</strong> na barra inferior e escolha <strong>Adicionar à Tela de Início</strong>.</li>
+      <li><strong>No Android (Chrome):</strong> toque no menu <strong>⋮</strong> do navegador e escolha <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
+    </ul>
+  </div>
+</dialog>
+
+<div class="mapp-toast" id="mapp-toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

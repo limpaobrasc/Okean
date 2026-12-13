@@ -96,6 +96,8 @@ function createApp(db, {
       "font-src 'self'",
       "style-src 'self'",
       "script-src 'self'",
+      "manifest-src 'self'",
+      "worker-src 'self'",
       "object-src 'none'",
       "form-action 'self'",
       ...(devIframe ? [] : ["frame-ancestors 'none'"]),
@@ -105,7 +107,7 @@ function createApp(db, {
       'Content-Security-Policy': csp,
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'same-origin',
-      'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+      'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=()',
     };
     if (!devIframe) {
       headers['X-Frame-Options'] = 'DENY';
@@ -130,6 +132,8 @@ function createApp(db, {
     }
   });
 
+  const { publicAppRoutes, requesterAppRoutes } = require('./routes/requester-app');
+  app.use(publicAppRoutes(svc));
   app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
 
   // Rotas dinâmicas nunca devem ser cacheadas em disco/histórico (protege terminais compartilhados).
@@ -153,7 +157,7 @@ function createApp(db, {
       const cookieHeader = req.headers.cookie || '';
       const hasCookie = /(?:^|;\s*)okean\.sid=/.test(cookieHeader);
       req._hadSessionCookie = hasCookie;
-      const rawPsid = util.scalar((req.body && req.body._psid) || (req.query && req.query._psid));
+      const rawPsid = util.scalar((req.body && req.body._psid) || (req.query && req.query._psid) || req.get('x-preview-sid'));
       if (req.query && Object.prototype.hasOwnProperty.call(req.query, '_psid')) delete req.query._psid;
       if (req.body && typeof req.body === 'object' && Object.prototype.hasOwnProperty.call(req.body, '_psid')) delete req.body._psid;
       if (!hasCookie && rawPsid && unsignPreviewSid(String(rawPsid))) {
@@ -248,6 +252,7 @@ function createApp(db, {
 
   app.use(require('./routes/auth')(svc, { demoMode, cookieOptions }));
   app.use(requireAuth);
+  app.use(requesterAppRoutes(svc));
   app.use(require('./routes/dashboard')(svc));
   app.use(require('./routes/shop')(svc));
   app.use(require('./routes/requests')(svc));
@@ -257,16 +262,23 @@ function createApp(db, {
   app.use(require('./routes/notifications')(svc));
   app.use(require('./routes/admin')(svc));
 
-  app.use((req, res) => res.status(404).render('error', { title: 'Página não encontrada', status: 404, message: 'A página solicitada não existe.' }));
+  const isAppApi = (req) => req.path && (req.path === '/app/api' || req.path.startsWith('/app/api/'));
+  app.use((req, res) => {
+    if (isAppApi(req)) return res.status(404).json({ ok: false, error: 'Recurso não encontrado.' });
+    res.status(404).render('error', { title: 'Página não encontrada', status: 404, message: 'A página solicitada não existe.' });
+  });
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     if (err instanceof util.ServiceError) {
+      if (isAppApi(req)) return res.status(err.status).json({ ok: false, error: err.message, details: err.details || null });
       return res.status(err.status).render('error', { title: 'Não foi possível concluir', status: err.status, message: err.message });
     }
     if (err && err.type === 'entity.too.large') {
+      if (isAppApi(req)) return res.status(413).json({ ok: false, error: 'Os dados enviados excedem o limite permitido.' });
       return res.status(413).render('error', { title: 'Dados acima do limite', status: 413, message: 'Os dados enviados excedem o limite permitido.' });
     }
     console.error('[erro interno]', err && err.stack ? err.stack : err);
+    if (isAppApi(req)) return res.status(500).json({ ok: false, error: 'Ocorreu um erro inesperado. A operação não foi concluída.' });
     res.status(500).render('error', { title: 'Erro interno', status: 500, message: 'Ocorreu um erro inesperado. A operação não foi concluída.' });
   });
   return app;

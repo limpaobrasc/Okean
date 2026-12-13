@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#091b30">
+  <title>Sem conexão · <%= appName %></title>
+  <link rel="icon" href="/static/img/logo-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/requester-app.css">
+</head>
+<body class="mapp-body">
+  <div class="mapp-offline-wrap">
+    <div class="mapp-offline-card">
+      <img src="/static/img/app-icon-192.png" alt="" width="72" height="72" class="mapp-offline-icon">
+      <div class="mapp-eyebrow"><%= orgName %></div>
+      <h1 class="mapp-offline-title">Sem conexão com a rede</h1>
+      <p class="mapp-muted">Não foi possível comunicar com o servidor do almoxarifado. Verifique o sinal Wi-Fi no estaleiro e tente novamente.</p>
+      <a href="/app" class="btn sand block">Tentar reconectar</a>
+    </div>
+  </div>
+</body>
+</html>

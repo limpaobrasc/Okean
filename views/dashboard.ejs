@@ -8,6 +8,7 @@
     </div>
     <div class="actions">
       <a class="btn sand" href="/lojinha"><%- icon('shop') %>Solicitar materiais</a>
+      <a class="btn secondary" href="/app"><%- icon('smartphone') %>App Mobile</a>
       <% if (can('requests.manage')) { %><a class="btn secondary" href="/solicitacoes?visao=fila"><%- icon('requests') %>Fila de análise<%= full && full.pending ? ` (${full.pending})` : '' %></a><% } %>
       <% if (can('purchasing.manage')) { %><a class="btn secondary" href="/compras/alertas"><%- icon('purchasing') %>Alertas<%= full && full.alertsOpen ? ` (${full.alertsOpen})` : '' %></a><% } %>
       <% if (can('stock.manage')) { %><a class="btn secondary" href="/estoque/novo"><%- icon('plus') %>Novo produto</a><% } %>
